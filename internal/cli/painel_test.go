@@ -160,3 +160,16 @@ func TestRecarregar(t *testing.T) {
 		t.Fatalf("recarregadas = %v", a.nav.recarregadas)
 	}
 }
+
+func TestLigarPeloPainelEsperaOLoginSemPorEmEspera(t *testing.T) {
+	a := novoAmbiente(t)
+
+	a.api("POST", "/api/contas/2/ligar", "")
+	a.nav.leituras[2] = cli.Leitura{Login: true}
+	a.rodar("watch", "--once")
+	a.rodar("watch", "--once")
+
+	if len(a.u.paradas) != 0 {
+		t.Fatalf("paradas = %v: conta ligada pelo ⏻ na tela de login espera você entrar", a.u.paradas)
+	}
+}

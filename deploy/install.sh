@@ -5,7 +5,7 @@ set -eu
 app=$HOME/apps/pokeidle
 
 faltam=""
-for p in tigervnc-standalone-server openbox; do
+for p in tigervnc-standalone-server openbox fonts-inter; do
   dpkg -s "$p" >/dev/null 2>&1 || faltam="$faltam $p"
 done
 if [ -n "$faltam" ]; then

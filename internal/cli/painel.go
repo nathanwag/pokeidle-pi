@@ -30,7 +30,8 @@ func Painel(d Deps) http.Handler {
 				return
 			}
 		}
-		rodarComando(w, func(out io.Writer) int { return resume(d, store, n, out) })
+		// Ligar pelo ⏻ é você na frente da tela: se o jogo pedir login, a conta espera você entrar em vez de fechar.
+		rodarComando(w, func(out io.Writer) int { return login(d, store, n, out) })
 	}))
 	m.HandleFunc("POST /api/contas/{n}/desligar", comConta(d, func(w http.ResponseWriter, r *http.Request, n int) {
 		rodarComando(w, func(out io.Writer) int { return pause(d, store, n, out) })

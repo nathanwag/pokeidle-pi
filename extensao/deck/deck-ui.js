@@ -8,6 +8,17 @@
 
   const ALTURA = 26;
 
+  // O jogo escolhe a escala e a altura do layout (--vh) pela innerHeight (escala-ui.js, que guarda o leitor ao
+  // carregar). Este script roda antes dele: a altura que o jogo vê já vem sem o cabeçalho, e o jogo cabe inteiro
+  // embaixo dele, sem barra de rolagem.
+  const alturaDaJanela = Object.getOwnPropertyDescriptor(window, 'innerHeight') ?? Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  if (alturaDaJanela?.get) {
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true, enumerable: true,
+      get() { return alturaDaJanela.get.call(window) - ALTURA / (window.devicePixelRatio || 1); },
+    });
+  }
+
   // A ponte: pedido com id, resposta em __deckResposta(id, status, corpo).
   let seq = 0;
   const esperando = new Map();
@@ -41,7 +52,7 @@
 
   const CSS = `
     :host { all: initial; }
-    * { box-sizing: border-box; font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", system-ui, sans-serif; }
+    * { box-sizing: border-box; font-family: "Segoe UI", Inter, "Noto Sans", sans-serif; font-feature-settings: "tnum" 1; }
     .barra { position: fixed; top: 0; left: 0; right: 0; height: ${ALTURA}px; z-index: 2147483647; display: flex;
       align-items: center; gap: 8px; padding: 0 6px 0 10px; background: #191921; border-bottom: 1px solid #30303e;
       color: #e4e4ee; font-size: 12px; user-select: none; }
@@ -131,7 +142,7 @@
     escala = k;
     host.style.zoom = String(k);
     const h = ALTURA * k;
-    estilo.textContent = `html { margin-top: ${h}px !important; height: calc(100% - ${h}px) !important; }`;
+    estilo.textContent = `html { margin-top: ${h}px !important; height: calc(100% - ${h}px) !important; overflow: hidden !important; }`;
   };
   const montar = () => {
     if (!document.documentElement) return requestAnimationFrame(montar);

@@ -10,48 +10,53 @@
     --texto: #e4e4ee; --mudo: #8a8a9e; --ok: #2ecc71; --warn: #f1c40f; --bad: #e74c3c; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--barra); color: var(--texto); overflow: hidden;
-    font: 13px "Segoe UI", "Noto Sans", "DejaVu Sans", system-ui, sans-serif; user-select: none; }
-  .barra { height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid var(--borda); }
-  .marca { display: flex; align-items: center; gap: 7px; font-weight: 600; margin-right: 10px; white-space: nowrap; }
-  .marca i { width: 10px; height: 10px; background: var(--roxo); transform: rotate(45deg); border-radius: 2px; }
-  .sep { width: 1px; height: 20px; background: var(--borda); margin: 0 6px; }
-  .conta { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 4px; border-radius: 6px;
-    border: 1px solid transparent; white-space: nowrap; }
-  .conta:hover { background: #20202a; }
-  .pw { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent;
-    color: var(--mudo); cursor: pointer; padding: 0; }
+    font: 13px/1 "Segoe UI", Inter, "Noto Sans", sans-serif; font-feature-settings: "tnum" 1; user-select: none; }
+  .barra { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--borda); }
+  .marca { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; flex: none; padding-right: 4px; }
+  .marca i { width: 9px; height: 9px; background: var(--roxo); transform: rotate(45deg); border-radius: 2px; }
+  .sep { width: 1px; height: 20px; background: var(--borda); flex: none; }
+  /* Cada conta num bloco do mesmo tamanho: o texto curto cabe e o motivo inteiro fica na dica. */
+  #contas { display: grid; grid-template-columns: repeat(4, 196px); gap: 4px; flex: none; }
+  .conta { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 2px; border-radius: 6px;
+    background: #15151c; border: 1px solid #24242f; min-width: 0; }
+  .conta:hover { border-color: var(--borda); }
+  .pw { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent;
+    color: var(--mudo); cursor: pointer; padding: 0; flex: none; }
   .pw:hover { background: var(--hover); }
-  .pw svg { width: 15px; height: 15px; }
+  .pw svg { width: 14px; height: 14px; }
   .pw.ok { color: var(--ok); } .pw.warn { color: var(--warn); } .pw.bad { color: var(--bad); }
-  .conta b { font-weight: 600; }
-  .conta small { color: var(--mudo); font-size: 12px; }
-  .conta small.warn { color: var(--warn); } .conta small.bad { color: var(--bad); }
-  .grupo { display: flex; border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; height: 26px; }
-  .grupo button { background: transparent; color: var(--mudo); border: 0; padding: 0 11px; cursor: pointer; font: inherit; }
-  .grupo button + button { border-left: 1px solid var(--borda); }
+  .conta b { font-weight: 600; white-space: nowrap; flex: none; }
+  .conta small { color: var(--mudo); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .conta small.ok { color: var(--ok); } .conta small.warn { color: var(--warn); } .conta small.bad { color: var(--bad); }
+  .grupo { display: flex; border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; height: 28px; flex: none; }
+  .grupo button, .grupo span { background: transparent; color: var(--mudo); border: 0; padding: 0 10px; font: inherit;
+    display: grid; place-items: center; white-space: nowrap; }
+  .grupo button { cursor: pointer; }
+  .grupo button[data-conta] { width: 28px; padding: 0; }
+  .grupo > * + * { border-left: 1px solid var(--borda); }
   .grupo button:hover { background: var(--hover); color: var(--texto); }
   .grupo button.sel { background: var(--roxo-esc); color: var(--texto); }
-  .botao { height: 26px; display: flex; align-items: center; gap: 6px; background: transparent; color: var(--texto);
-    border: 1px solid var(--borda); border-radius: 6px; padding: 0 11px; cursor: pointer; font: inherit; white-space: nowrap; }
+  .botao { height: 28px; display: flex; align-items: center; gap: 6px; background: transparent; color: var(--texto); flex: none;
+    border: 1px solid var(--borda); border-radius: 6px; padding: 0 10px; cursor: pointer; font: inherit; white-space: nowrap; }
   .botao:hover { background: var(--hover); }
   .botao svg { width: 14px; height: 14px; }
   .botao.on { color: var(--warn); border-color: #5a4a10; }
-  .espaco { flex: 1; }
-  .info { color: var(--mudo); font-size: 12px; white-space: nowrap; }
+  .espaco { flex: 1; min-width: 0; }
+  .info { color: var(--mudo); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
   .info.bad { color: var(--bad); }
 </style>
 </head>
 <body>
 <div class="barra">
   <span class="marca"><i></i>PokeIdle Server</span>
-  <div id="contas" style="display:flex;gap:2px"></div>
+  <div id="contas"></div>
   <span class="sep"></span>
   <div class="grupo" id="layout">
     <button data-modo="grade" title="Grade 2×2">Grade</button>
     <button data-modo="colunas" title="Quatro colunas">Colunas</button>
   </div>
   <div class="grupo" id="ampliar" title="Ampliar uma conta (as outras continuam caçando fora da vista)">
-    <button disabled style="cursor:default">Ampliar</button>
+    <span>Ampliar</span>
     <button data-conta="1">1</button><button data-conta="2">2</button><button data-conta="3">3</button><button data-conta="4">4</button>
   </div>
   <button class="botao" id="ultra" title="Ligar ou desligar o ULTRA em todas as contas abertas">
@@ -74,27 +79,29 @@
   }
 
   // O que a conta está fazendo, como o aviso ao lado do nome no Deck.
+  // [tom, texto curto da barra, dica com o motivo inteiro]
   function estado(c) {
-    if (c.espera) return ['bad', `em espera: ${c.espera.motivo}`];
-    if (c.pausada || !c.habilitada) return ['', 'desligada'];
-    if (!c.ativa) return ['warn', 'fechada'];
+    if (c.espera) return ['bad', c.espera.motivo.includes('login') ? 'espera · login' : 'espera · outro lugar',
+      `Em espera: ${c.espera.motivo}. Ligue no ⏻ quando quiser que ela volte.`];
+    if (c.pausada || !c.habilitada) return ['', 'desligada', 'Desligada: ligue no ⏻'];
+    if (!c.ativa) return ['warn', 'fechada', 'Habilitada, mas o navegador está fechado: a meia-noite reabre, ou ligue no ⏻'];
     const l = c.leitura?.leitura;
-    if (!l) return ['warn', 'abrindo…'];
-    if (l.tomada) return ['bad', 'aberta em outro lugar'];
-    if (l.login) return ['warn', c.aguardandoLogin ? 'esperando o login' : 'na tela de login'];
+    if (!l) return ['warn', 'abrindo…', 'Abrindo o navegador'];
+    if (l.tomada) return ['bad', 'outro lugar', 'Conta aberta em outro lugar'];
+    if (l.login) return ['warn', 'login', c.aguardandoLogin ? 'Esperando você entrar na janela da conta' : 'Na tela de login'];
     if (l.noJogo) {
       const r = l.recompra;
-      return ['ok', r?.on ? 'caçando · recompra' : 'caçando'];
+      return ['ok', r?.on ? 'caçando · 🛒' : 'caçando', r?.on ? 'Caçando, com a recompra ligada' : 'Caçando (recompra desligada)'];
     }
-    return ['warn', 'carregando…'];
+    return ['warn', 'carregando…', 'O jogo está abrindo'];
   }
 
   function desenhar() {
     document.getElementById('contas').innerHTML = contas.map((c) => {
-      const [tom, texto] = estado(c);
+      const [tom, texto, dica] = estado(c);
       const ligada = c.habilitada && !c.pausada && !c.espera;
-      return `<div class="conta"><button class="pw ${ligada || c.espera ? (tom || 'ok') : ''}" data-n="${c.n}" data-ligada="${ligada}"
-        title="${ligada ? 'Desligar' : 'Ligar'} a Conta ${c.n}">${POWER}</button><b>Conta ${c.n}</b><small class="${tom === 'ok' ? '' : tom}">${texto}</small></div>`;
+      return `<div class="conta" title="${dica}"><button class="pw ${ligada || c.espera ? (tom || 'ok') : ''}" data-n="${c.n}" data-ligada="${ligada}"
+        title="${ligada ? 'Desligar' : 'Ligar'} a Conta ${c.n}">${POWER}</button><b>Conta ${c.n}</b><small class="${tom}">${texto}</small></div>`;
     }).join('');
     for (const b of document.querySelectorAll('#layout button')) b.classList.toggle('sel', layout.modo === b.dataset.modo);
     for (const b of document.querySelectorAll('#ampliar button[data-conta]'))
@@ -105,7 +112,10 @@
     u.classList.toggle('on', abertas.length > 0 && ultra === abertas.length);
     u.querySelector('span').textContent = abertas.length ? `ULTRA ${ultra}/${abertas.length}` : 'ULTRA';
     const caçando = contas.filter((c) => estado(c)[0] === 'ok').length;
-    document.getElementById('info').textContent = `${caçando} de 4 caçando · à meia-noite reabre as ligadas que fecharam`;
+    const info = document.getElementById('info');
+    info.textContent = `${caçando} de 4 caçando`;
+    info.title = 'À meia-noite, as contas ligadas que fecharam abrem de novo (as em espera e as desligadas, não).';
+    info.className = 'info';
   }
 
   async function atualizar() {
