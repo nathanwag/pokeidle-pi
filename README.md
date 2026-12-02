@@ -7,12 +7,13 @@ As contas do pokeidle.io rodando 24 h no servidor de casa, com a recompra do [Po
 - **Tela virtual** (`pokeidle-tela`): um monitor de 1920×1080 que só existe na memória do servidor, com o openbox (`pokeidle-janelas`, janelas sem moldura). Não tem porta de rede: o VNC é um socket Unix (`/run/pokeidle/vnc.sock`), alcançado só pelo túnel SSH.
 - **Barra de cima** (`pokeidle-barra`, a janela de `http://127.0.0.1:3010/barra.html`), como a do Deck: ⏻ de cada conta (liga = habilita e abre; desliga = pausa e fecha), layout **Grade**/**Colunas**/**Ampliar 1–4** (na ampliada as outras seguem caçando fora da vista) e **⚡ ULTRA** de todas as contas abertas.
 - **Uma unit por conta** (`pokeidle@N`): abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, na grade abaixo da barra, com zoom de 80% e as extensões:
-  - `deck`: o cabeçalho da conta (`deck-ui.js`: estado, há quanto tempo está aberta, ⏻ desligar, ⟳ recarregar, 🛒 a janela de recompra do Deck, ⚡ ULTRA), a recompra (`recompra.js`) e os limites de quadros (15 fps) e de sprites (660 ms) copiados do PokeIdle Deck (MIT; commit em `extensao/deck/ORIGEM`);
+  - `deck`: o cabeçalho da conta (`deck-ui.js`: estado, há quanto tempo está aberta, ⏻ desligar, ⟳ recarregar, 🛒 a janela de recompra do Deck, ⚔ fila de PvP — botão direito: tela e velocidade das partidas —, 🗳 voto no IdleHub, que aparece laranja quando liberado e abre a página de voto numa janela com ✕, e ⚡ ULTRA), a recompra (`recompra.js`), a fila de PvP (`pvp.js`) e os limites de quadros (15 fps) e de sprites (660 ms) copiados do PokeIdle Deck (MIT; commit em `extensao/deck/ORIGEM`). O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas abertas;
   - `hunt`: o /hunt for PokeIdle, copiado do Deck do PC no deploy.
 - **Painel** (`pokeidle-painel`, `pokeidle serve` em 127.0.0.1:3010): a API da barra, a ponte com os cabeçalhos dentro do jogo (um binding do CDP por conta, sem rede) e o vigia, que a cada minuto lê a página de cada conta aberta (pela porta de depuração do Chromium, só em 127.0.0.1) e:
   - "Conta aberta em outro lugar" → põe a conta **em espera** e fecha o navegador (não disputa a sessão com o PC);
   - tela de login em duas leituras seguidas → **em espera** ("o jogo pediu login");
-  - manda `recompra-N.json` ao `recompra.js` quando a página carrega ou quando você muda o arquivo;
+  - manda `recompra-N.json` ao `recompra.js` e `pvp-N.json` ao `pvp.js` quando a página carrega ou quando o arquivo muda;
+  - jogo preso na abertura (nem jogo, nem login): recarrega em ~1 min e depois espera 2, 3… até 5 min entre as tentativas, como o Deck;
   - religa o ULTRA pelo interruptor do próprio jogo se a conta entrou sem ele (uma vez por carregamento: se você sair do ULTRA para trocar a hunt, ele não te puxa de volta);
   - devolve ao lugar do layout a janela que foi reaberta ou arrastada.
 - **Meia-noite** (`pokeidle-ensure.timer`): abre as contas habilitadas que estão fechadas, menos as pausadas e as em espera. Rodar duas vezes dá no mesmo; conta aberta não é tocada.

@@ -94,6 +94,7 @@ func Painel(d Deps) http.Handler {
 		}
 		responder(w, cfg)
 	}))
+	rotasPvp(m, d, store)
 	m.HandleFunc("GET /api/layout", func(w http.ResponseWriter, r *http.Request) {
 		responder(w, lerLayout(d))
 	})

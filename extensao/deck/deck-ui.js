@@ -34,6 +34,8 @@
     reload: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
     cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.6 12h11l2-8.5H6.4"/>',
     bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    swords: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M9.5 6.5 13 3h3v3l-3.5 3.5"/>',
+    ballot: '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M8 11V5h8v6"/><path d="M10 8h4"/>',
   };
   const icone = (nome) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONES[nome]}</svg>`;
 
@@ -53,7 +55,16 @@
       background: transparent; color: #8a8a9e; cursor: pointer; padding: 0; }
     .btn svg { width: 15px; height: 15px; }
     .btn:hover { background: #2c2c3a; color: #e4e4ee; }
-    .btn.on { color: #2ecc71; } .btn.accent { color: #7c5cff; } .btn.warn { color: #f1c40f; }
+    .btn.on { color: #2ecc71; } .btn.accent { color: #7c5cff; } .btn.warn { color: #f1c40f; } .btn.vote { color: #ff9800; }
+    .btn[hidden] { display: none; }
+    .menu { position: fixed; top: ${ALTURA + 2}px; right: 40px; z-index: 2147483647; min-width: 230px; background: #1f1f2a;
+      border: 1px solid #30303e; border-radius: 8px; padding: 6px; color: #e4e4ee; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+    .menu[hidden] { display: none; }
+    .menu .sec { color: #8a8a9e; font-size: 11.5px; padding: 6px 8px 3px; }
+    .menu button { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #e4e4ee;
+      padding: 5px 8px 5px 24px; border-radius: 5px; cursor: pointer; font: inherit; position: relative; }
+    .menu button:hover { background: #2c2c3a; }
+    .menu button.sel::before { content: "✓"; position: absolute; left: 8px; color: #7c5cff; }
     .fundo { position: fixed; inset: 0; z-index: 2147483647; background: rgba(0,0,0,.55); display: grid; place-items: center; }
     .janela { width: 720px; max-height: calc(100vh - 40px); overflow: auto; background: #111117; border: 1px solid #30303e;
       border-radius: 10px; color: #e4e4ee; font-size: 13px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
@@ -101,8 +112,11 @@
       <button class="btn" data-acao="power" title="Desligar esta conta (o navegador dela fecha; religue pela barra de cima)">${icone('power')}</button>
       <button class="btn" data-acao="reload" title="Recarregar">${icone('reload')}</button>
       <button class="btn" data-acao="cart" title="Recompra">${icone('cart')}</button>
+      <button class="btn" data-acao="pvp" title="Fila de PvP (botão direito: tela e velocidade das partidas)">${icone('swords')}</button>
+      <button class="btn voto" data-acao="voto" title="Voto no IdleHub" hidden>${icone('ballot')}</button>
       <button class="btn" data-acao="ultra" title="ULTRA">${icone('bolt')}</button>
-    </div>`;
+    </div>
+    <div class="menu" hidden></div>`;
   const $ = (s) => raiz.querySelector(s);
 
   // O perfil abre com zoom de 80% (o do Deck) e o jogo ainda põe um zoom próprio no <html> (escala-ui.js): o
@@ -156,9 +170,72 @@
     cart.className = `btn ${r?.on ? (r.connected ? 'on' : 'warn') : ''}`;
     cart.title = r?.on ? (r.connected ? 'Recompra ligada' : 'Recompra ligada, esperando o jogo conectar') : 'Recompra desligada';
     $('[data-acao=ultra]').className = `btn ${ultraLigado() ? 'accent' : ''}`;
+    // ⚔ como no Deck: verde na fila, amarelo esperando, apagado desligado; a dica com o tempo e as partidas.
+    let p = null;
+    try { p = window.__deckPvp?.status(); } catch { }
+    const pvp = $('[data-acao=pvp]');
+    pvp.className = `btn ${!p?.on ? '' : p.na ? 'on' : 'warn'}`;
+    pvp.title = !p?.on ? 'Fila de PvP desligada (clique para ligar; botão direito: tela e velocidade)'
+      : [p.na ? `Na fila há ${dur(p.naSegundos)}` : p.esperaSegundos > 0 ? `Esperando ${dur(p.esperaSegundos)} para a próxima` : 'Entrando na fila…',
+        `${p.wins || 0} vitórias, ${p.losses || 0} derrotas desde que ligou`,
+        p.semCena === 'ultra' ? 'Tela ULTRA ligada: o jogo esconde as partidas (só o aviso do resultado)' : '',
+        p.vip ? 'VIP: a auto-fila do jogo segue com a página fechada' : ''].filter(Boolean).join('\n');
     if (janela) janela.atualizar(r);
   }
+  const dur = (s) => { s = Math.max(0, Math.round(s || 0)); return s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${s} s`; };
   setInterval(atualizar, 2000);
+
+  // 🗳 Voto no IdleHub.io: a mesma consulta do botão da urna do jogo (POST /idlehub/me com a sessão da conta), como o Deck.
+  let voto = null;
+  async function consultarVoto() {
+    try {
+      const s = JSON.parse(localStorage.getItem('sessao') ?? 'null');
+      if (!s?.token || location.hostname !== 'pokeidle.io') { voto = null; return; }
+      const r = await fetch('/idlehub/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: s.token }) });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d) { voto = null; return; }
+      const nick = d.identificador ?? s.nick ?? '';
+      voto = { ativo: !!d.ativo, livreEm: Date.now() + (Number(d.esperaMs) || 0), votos: d.votos || 0, noPar: d.noPar || 0,
+        porPar: d.porPar || 0, url: /^https:\/\/([a-z0-9-]+\.)?idlehub\.io\//.test(d.url || '') ? d.url
+          : `https://idlehub.io/votar/pokeidle-io${/^[A-Za-z0-9_-]{1,64}$/.test(nick) ? `?jogador=${encodeURIComponent(nick)}` : ''}` };
+    } catch { voto = null; }
+    desenharVoto();
+  }
+  function desenharVoto() {
+    const b = $('[data-acao=voto]');
+    b.hidden = !voto?.ativo;
+    if (!voto?.ativo) return;
+    const falta = voto.livreEm - Date.now();
+    b.className = `btn voto ${falta <= 0 ? 'vote' : ''}`;
+    b.title = (falta <= 0 ? 'Voto no IdleHub liberado: clique para votar' : `Próximo voto em ${dur(falta / 1000)}`)
+      + `\n${voto.votos} votos` + (voto.porPar ? ` · ${voto.noPar} de ${voto.porPar} para o próximo 💎` : '');
+  }
+  setTimeout(consultarVoto, 5000);
+  setInterval(consultarVoto, 5 * 60000);
+  setInterval(desenharVoto, 30000);
+
+  // Botão direito no ⚔: como as partidas aparecem e a velocidade (vale com a fila ligada, a partir da próxima partida).
+  const menu = $('.menu');
+  raiz.addEventListener('contextmenu', async (e) => {
+    if (!e.target.closest('[data-acao=pvp]')) return;
+    e.preventDefault();
+    const n = window.__deckConta;
+    let cfg;
+    try { cfg = await api('GET', `/api/contas/${n}/pvp`); } catch (err) { alert(err.message); return; }
+    const op = (campo, valor, texto) => `<button data-campo="${campo}" data-valor="${valor}" class="${cfg[campo] === valor ? 'sel' : ''}">${texto}</button>`;
+    menu.innerHTML = '<div class="sec">Tela da batalha</div>' + op('tela', 'off', 'Escondida (o jogo só avisa o resultado)')
+      + op('tela', 'mini', 'Minimizada (a janelinha do canto)') + op('tela', 'completa', 'Mostrada (o replay na tela)')
+      + '<div class="sec">Velocidade</div>' + op('vel', 0, 'A do jogo') + [1, 2, 4, 8, 16, 32].map((v) => op('vel', v, `${v}×`)).join('');
+    menu.hidden = false;
+    menu.onclick = async (ev) => {
+      const b = ev.target.closest('[data-campo]');
+      if (!b) return;
+      const v = b.dataset.campo === 'vel' ? Number(b.dataset.valor) : b.dataset.valor;
+      try { await api('PUT', `/api/contas/${n}/pvp`, { ...cfg, [b.dataset.campo]: v }); } catch (err) { alert(err.message); }
+      menu.hidden = true;
+    };
+  });
+  document.addEventListener('click', () => { menu.hidden = true; }, true);
 
   raiz.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-acao]');
@@ -173,6 +250,12 @@
         await api('POST', `/api/contas/${n}/ultra`, { on: !ultraLigado() });
       } else if (b.dataset.acao === 'cart') {
         abrirRecompra(n);
+      } else if (b.dataset.acao === 'pvp') {
+        const cfg = await api('GET', `/api/contas/${n}/pvp`);
+        await api('PUT', `/api/contas/${n}/pvp`, { ...cfg, on: !cfg.on });
+      } else if (b.dataset.acao === 'voto') {
+        if (voto?.url) window.open(voto.url, '_blank');
+        setTimeout(consultarVoto, 60000);
       }
     } catch (err) {
       alert(err.message);

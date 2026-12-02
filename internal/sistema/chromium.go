@@ -28,7 +28,8 @@ const sonda = `(() => {
     : localStorage.getItem('cfg-ultra') === '1' ? 'escolhido'
     : vis('#app') ? 'normal' : 'fora';
   return { tomada: vis('#sessao-tomada'), login: vis('#portal') && vis('#login'), noJogo: vis('#app'),
-    recompraConfigurada: !!(r && r.configured), ultra, recompra: r };
+    recompraConfigurada: !!(r && r.configured), ultra, recompra: r,
+    pvpLigado: (() => { try { return !!window.__deckPvp?.status().on; } catch { return false; } })() };
 })()`
 
 func (c Chromium) Ler(n int) (cli.Leitura, error) {

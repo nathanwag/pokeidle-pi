@@ -33,6 +33,8 @@ type Leitura struct {
 	RecompraConfigurada bool `json:"recompraConfigurada"`
 	// Ultra é o estado do ULTRA do jogo: ligado, escolhido (liga ao entrar), normal ou fora (sem jogo na tela).
 	Ultra string `json:"ultra"`
+	// PvpLigado: a fila de PvP do pvp.js está ligada nesta página (status().on).
+	PvpLigado bool `json:"pvpLigado"`
 	// Recompra é o summary() do recompra.js (estoque, ouro, registro), guardado para o status.
 	Recompra json.RawMessage `json:"recompra,omitempty"`
 }
@@ -277,8 +279,28 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 			esperar(d, store, n, motivoLogin, out)
 			continue
 		}
+		// Jogo que não abre (nem jogo, nem login): como o Deck, recarrega em ~1 min e depois espera 2, 3… até 5 min.
+		if l.NoJogo || l.Login {
+			e.Carregando, e.Recargas = 0, 0
+		} else {
+			e.Carregando++
+			espera := 2
+			if e.Recargas > 0 {
+				espera = min(e.Recargas+1, 5)
+			}
+			if e.Carregando >= espera {
+				if err := d.Navegador.Recarregar(n); err != nil {
+					fmt.Fprintf(out, "conta %d: o jogo não abriu e a recarga falhou: %v\n", n, err)
+				} else {
+					e.Recargas++
+					fmt.Fprintf(out, "conta %d: o jogo não abriu; recarregada (%dª vez)\n", n, e.Recargas)
+				}
+				e.Carregando = 0
+			}
+		}
 		if l.NoJogo {
 			configurarRecompra(d, n, l, &e, out)
+			configurarPvp(d, n, l, &e, out)
 			if l.Ultra == "normal" {
 				if err := d.Navegador.Executar(n, ligarUltra); err != nil {
 					fmt.Fprintf(out, "conta %d: não religou o ULTRA: %v\n", n, err)

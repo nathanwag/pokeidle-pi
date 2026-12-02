@@ -19,4 +19,7 @@ if [ -n "$hunt" ]; then
   ssh servidor "rm -rf ~/apps/pokeidle/extensoes/hunt"
   scp -q -r "$hunt" servidor:~/apps/pokeidle/extensoes/hunt
 fi
-ssh servidor "mv ~/apps/pokeidle/pokeidle.new ~/apps/pokeidle/pokeidle && sh ~/apps/pokeidle/deploy/install.sh && echo \"pokeidle no servidor: tela \$(systemctl is-active pokeidle-tela), vigia \$(systemctl is-active pokeidle-vigia)\""
+ssh servidor "mv ~/apps/pokeidle/pokeidle.new ~/apps/pokeidle/pokeidle && sh ~/apps/pokeidle/deploy/install.sh && echo \"pokeidle no servidor: tela \$(systemctl is-active pokeidle-tela), painel \$(systemctl is-active pokeidle-painel)\""
+# O Chromium só lê a extensão ao abrir: as contas abertas pegam o cabeçalho novo no próximo ⟳ do navegador
+# (sudo systemctl restart pokeidle@N) ou à meia-noite, se tiverem fechado.
+echo "Extensão nova: reinicie as contas abertas para pegar (sudo systemctl restart pokeidle@N)."

@@ -24,6 +24,11 @@ type Estado struct {
 	AguardandoLogin bool `json:"aguardandoLogin,omitempty"`
 	// RecompraEnviada marca o recompra-N.json mandado por último à página (os 8 primeiros bytes do SHA-256).
 	RecompraEnviada string `json:"recompraEnviada,omitempty"`
+	// PvpEnviado marca o pvp-N.json mandado por último à página.
+	PvpEnviado string `json:"pvpEnviado,omitempty"`
+	// Carregando conta as passadas do vigia com a página presa na abertura; Recargas, as recargas seguidas por isso.
+	Carregando int `json:"carregando,omitempty"`
+	Recargas   int `json:"recargas,omitempty"`
 }
 
 type Store struct{ Dir string }

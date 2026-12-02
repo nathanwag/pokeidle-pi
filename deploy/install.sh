@@ -23,8 +23,9 @@ rc=$HOME/.config/openbox/rc.xml
 mkdir -p "$HOME/.config/openbox"
 [ -f "$rc" ] || cp /etc/xdg/openbox/rc.xml "$rc"
 sed -i 's#<titleLayout>NLIMC</titleLayout>#<titleLayout>NLMC</titleLayout>#' "$rc"
-grep -q 'pokeidle: sem moldura' "$rc" ||
-  sed -i 's#</applications>#  <!-- pokeidle: sem moldura --><application class="*"><decor>no</decor></application>\n</applications>#' "$rc"
+# Só o jogo e a barra (a classe das janelas --app do Chromium); popups, como a página de voto, ficam com moldura e ✕.
+sed -i '/pokeidle: sem moldura/d' "$rc"
+sed -i 's#</applications>#  <!-- pokeidle: sem moldura --><application name="pokeidle.io__app"><decor>no</decor></application><application name="127.0.0.1__barra.html"><decor>no</decor></application>\n</applications>#' "$rc"
 DISPLAY=:1 openbox --reconfigure 2>/dev/null || true
 
 mkdir -p "$HOME/data/pokeidle"
