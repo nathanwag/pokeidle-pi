@@ -1,0 +1,395 @@
+package cli
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/nathanwag/pokeidle-server/internal/conta"
+)
+
+// Unidades é o systemd: uma unit pokeidle@N por conta. Habilitada quer dizer "deveria estar rodando".
+type Unidades interface {
+	Habilitada(n int) bool
+	Ativa(n int) bool
+	Iniciar(n int) error
+	Parar(n int) error
+}
+
+// Leitura é o que a página de uma conta mostra.
+type Leitura struct {
+	Tomada bool `json:"tomada"` // o modal "Conta aberta em outro lugar"
+	Login  bool `json:"login"`  // a tela de login do portal
+	NoJogo bool `json:"noJogo"` // a tela do jogo (#app) à vista
+	// RecompraConfigurada: o recompra.js da página já recebeu configuração (summary().configured).
+	RecompraConfigurada bool `json:"recompraConfigurada"`
+	// Ultra é o estado do ULTRA do jogo: ligado, escolhido (liga ao entrar), normal ou fora (sem jogo na tela).
+	Ultra string `json:"ultra"`
+	// Recompra é o summary() do recompra.js (estoque, ouro, registro), guardado para o status.
+	Recompra json.RawMessage `json:"recompra,omitempty"`
+}
+
+// ultimaLeitura é a última leitura da página de uma conta, gravada pelo vigia em leitura-N.json.
+type ultimaLeitura struct {
+	Em      time.Time `json:"em"`
+	Leitura Leitura   `json:"leitura"`
+}
+
+type Navegador interface {
+	Ler(n int) (Leitura, error)
+	Executar(n int, js string) error
+}
+
+type Deps struct {
+	Dir       string
+	Contas    int
+	Unidades  Unidades
+	Navegador Navegador
+	Agora     func() time.Time
+}
+
+const uso = `uso: pokeidle <comando>
+  ensure          abre as contas habilitadas que estão fechadas (sem pausa nem espera)
+  pause N         pausa a conta N e fecha o navegador dela
+  resume N        tira a pausa e a espera da conta N e abre de novo
+  login N         abre a conta N para entrar à mão pela tela remota
+  watch [--once]  vigia as contas abertas (a cada minuto; --once: uma passada)
+`
+
+const (
+	motivoTomada = "conta aberta em outro lugar"
+	motivoLogin  = "o jogo pediu login"
+)
+
+func Run(args []string, d Deps, out io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(out, uso)
+		return 2
+	}
+	store := conta.Store{Dir: d.Dir}
+	switch args[0] {
+	case "ensure":
+		return ensure(d, store, out)
+	case "status":
+		return status(d, store, out)
+	case "watch":
+		if len(args) > 1 && args[1] == "--once" {
+			return vigiar(d, store, out)
+		}
+		for {
+			vigiar(d, store, out)
+			time.Sleep(time.Minute)
+		}
+	case "pause", "resume", "login":
+		n, ok := numeroConta(args, d, out)
+		if !ok {
+			return 2
+		}
+		switch args[0] {
+		case "pause":
+			return pause(d, store, n, out)
+		case "resume":
+			return resume(d, store, n, out)
+		default:
+			return login(d, store, n, out)
+		}
+	}
+	fmt.Fprintf(out, "comando desconhecido: %s\n%s", args[0], uso)
+	return 2
+}
+
+func numeroConta(args []string, d Deps, out io.Writer) (int, bool) {
+	if len(args) != 2 {
+		fmt.Fprintf(out, "uso: pokeidle %s N\n", args[0])
+		return 0, false
+	}
+	n, err := strconv.Atoi(args[1])
+	if err != nil || n < 1 || n > d.Contas {
+		fmt.Fprintf(out, "conta inválida: %s (de 1 a %d)\n", args[1], d.Contas)
+		return 0, false
+	}
+	return n, true
+}
+
+// mudar lê o estado da conta, aplica a mudança e grava.
+func mudar(store conta.Store, n int, f func(*conta.Estado)) error {
+	e, err := store.Load(n)
+	if err != nil {
+		return fmt.Errorf("estado ilegível: %w", err)
+	}
+	f(&e)
+	return store.Save(n, e)
+}
+
+func ensure(d Deps, store conta.Store, out io.Writer) int {
+	for n := 1; n <= d.Contas; n++ {
+		if !d.Unidades.Habilitada(n) || d.Unidades.Ativa(n) {
+			continue
+		}
+		e, err := store.Load(n)
+		if err != nil {
+			fmt.Fprintf(out, "conta %d: estado ilegível: %v\n", n, err)
+			return 1
+		}
+		if e.Pausada {
+			fmt.Fprintf(out, "conta %d: pausada\n", n)
+			continue
+		}
+		if e.Espera != nil {
+			fmt.Fprintf(out, "conta %d: em espera (%s)\n", n, e.Espera.Motivo)
+			continue
+		}
+		if err := d.Unidades.Iniciar(n); err != nil {
+			fmt.Fprintf(out, "conta %d: não abriu: %v\n", n, err)
+			return 1
+		}
+		fmt.Fprintf(out, "conta %d: aberta\n", n)
+	}
+	return 0
+}
+
+func pause(d Deps, store conta.Store, n int, out io.Writer) int {
+	if err := mudar(store, n, func(e *conta.Estado) { e.Pausada = true }); err != nil {
+		fmt.Fprintf(out, "conta %d: %v\n", n, err)
+		return 1
+	}
+	if d.Unidades.Ativa(n) {
+		if err := d.Unidades.Parar(n); err != nil {
+			fmt.Fprintf(out, "conta %d: pausada, mas o navegador não fechou: %v\n", n, err)
+			return 1
+		}
+	}
+	fmt.Fprintf(out, "conta %d: pausada\n", n)
+	return 0
+}
+
+func resume(d Deps, store conta.Store, n int, out io.Writer) int {
+	if err := mudar(store, n, func(e *conta.Estado) { *e = conta.Estado{} }); err != nil {
+		fmt.Fprintf(out, "conta %d: %v\n", n, err)
+		return 1
+	}
+	if !d.Unidades.Habilitada(n) {
+		fmt.Fprintf(out, "conta %d: liberada, mas não está habilitada (sudo systemctl enable pokeidle@%d)\n", n, n)
+		return 0
+	}
+	return abrir(d, n, out)
+}
+
+// login abre a conta para o operador entrar pela tela remota; até a conta chegar ao jogo, a tela de login é esperada.
+func login(d Deps, store conta.Store, n int, out io.Writer) int {
+	if err := mudar(store, n, func(e *conta.Estado) { *e = conta.Estado{AguardandoLogin: true} }); err != nil {
+		fmt.Fprintf(out, "conta %d: %v\n", n, err)
+		return 1
+	}
+	return abrir(d, n, out)
+}
+
+func abrir(d Deps, n int, out io.Writer) int {
+	if d.Unidades.Ativa(n) {
+		fmt.Fprintf(out, "conta %d: já está aberta\n", n)
+		return 0
+	}
+	if err := d.Unidades.Iniciar(n); err != nil {
+		fmt.Fprintf(out, "conta %d: não abriu: %v\n", n, err)
+		return 1
+	}
+	fmt.Fprintf(out, "conta %d: aberta\n", n)
+	return 0
+}
+
+// vigiar dá uma passada pelas contas abertas. Página que não responde (o navegador subindo) fica para a próxima.
+func vigiar(d Deps, store conta.Store, out io.Writer) int {
+	for n := 1; n <= d.Contas; n++ {
+		if !d.Unidades.Ativa(n) {
+			continue
+		}
+		l, err := d.Navegador.Ler(n)
+		if err != nil {
+			continue
+		}
+		if b, err := json.Marshal(ultimaLeitura{Em: d.Agora(), Leitura: l}); err == nil {
+			if err := os.WriteFile(arquivoLeitura(d, n), b, 0o644); err != nil {
+				fmt.Fprintf(out, "conta %d: %v\n", n, err)
+			}
+		}
+		if l.Tomada {
+			esperar(d, store, n, motivoTomada, out)
+			continue
+		}
+		e, err := store.Load(n)
+		if err != nil {
+			fmt.Fprintf(out, "conta %d: estado ilegível: %v\n", n, err)
+			continue
+		}
+		antes := e
+		if l.NoJogo {
+			e.AguardandoLogin = false
+		}
+		// A página que carrega pode passar pela tela de login: só a segunda leitura seguida conta. Durante o login
+		// manual a tela de login é o esperado.
+		if l.Login && !e.AguardandoLogin {
+			e.LoginSeguidos++
+		} else {
+			e.LoginSeguidos = 0
+		}
+		if e.LoginSeguidos >= 2 {
+			e.LoginSeguidos = 0
+			if err := store.Save(n, e); err != nil {
+				fmt.Fprintf(out, "conta %d: %v\n", n, err)
+				continue
+			}
+			esperar(d, store, n, motivoLogin, out)
+			continue
+		}
+		if l.NoJogo {
+			configurarRecompra(d, n, l, &e, out)
+			if l.Ultra == "normal" {
+				if err := d.Navegador.Executar(n, ligarUltra); err != nil {
+					fmt.Fprintf(out, "conta %d: não religou o ULTRA: %v\n", n, err)
+				} else {
+					fmt.Fprintf(out, "conta %d: ULTRA religado pelo interruptor do jogo\n", n)
+				}
+			}
+		}
+		if e != antes {
+			if err := store.Save(n, e); err != nil {
+				fmt.Fprintf(out, "conta %d: %v\n", n, err)
+			}
+		}
+	}
+	return 0
+}
+
+func arquivoLeitura(d Deps, n int) string {
+	return filepath.Join(d.Dir, fmt.Sprintf("leitura-%d.json", n))
+}
+
+func status(d Deps, store conta.Store, out io.Writer) int {
+	local := d.Agora().Location()
+	for n := 1; n <= d.Contas; n++ {
+		ativa := d.Unidades.Ativa(n)
+		if !ativa && !d.Unidades.Habilitada(n) {
+			fmt.Fprintf(out, "conta %d: desabilitada\n", n)
+			continue
+		}
+		e, err := store.Load(n)
+		if err != nil {
+			fmt.Fprintf(out, "conta %d: estado ilegível: %v\n", n, err)
+			continue
+		}
+		linha := "fechada"
+		if ativa {
+			linha = "rodando"
+		}
+		if e.Pausada {
+			linha += ", pausada"
+		}
+		if e.Espera != nil {
+			linha += fmt.Sprintf(", em espera desde %s (%s)", e.Espera.Desde.In(local).Format("02/01 15:04"), e.Espera.Motivo)
+		}
+		var registro []string
+		if ativa {
+			var u ultimaLeitura
+			if b, err := os.ReadFile(arquivoLeitura(d, n)); err == nil && json.Unmarshal(b, &u) == nil {
+				linha += descreverLeitura(u.Leitura)
+				var r struct {
+					On   bool     `json:"on"`
+					Gold float64  `json:"gold"`
+					Log  []string `json:"log"`
+				}
+				if len(u.Leitura.Recompra) > 0 && json.Unmarshal(u.Leitura.Recompra, &r) == nil {
+					if r.On {
+						linha += ", recompra ligada"
+					} else {
+						linha += ", recompra desligada"
+					}
+					linha += fmt.Sprintf(", ouro %.0f", r.Gold)
+					registro = r.Log
+				}
+				linha += fmt.Sprintf(" (lido às %s)", u.Em.In(local).Format("15:04"))
+			}
+		}
+		fmt.Fprintf(out, "conta %d: %s\n", n, linha)
+		if len(registro) > 5 {
+			registro = registro[len(registro)-5:]
+		}
+		for _, l := range registro {
+			fmt.Fprintf(out, "    %s\n", l)
+		}
+	}
+	return 0
+}
+
+func descreverLeitura(l Leitura) string {
+	s := ""
+	switch {
+	case l.Tomada:
+		s = ", conta aberta em outro lugar"
+	case l.Login:
+		s = ", na tela de login"
+	case l.NoJogo:
+		s = ", no jogo"
+	default:
+		s = ", carregando"
+	}
+	if l.Ultra != "" && l.Ultra != "fora" {
+		s += ", ULTRA " + l.Ultra
+	}
+	return s
+}
+
+// ligarUltra é o caminho do jogador (Configurações → interruptor do ULTRA), o mesmo do PokeIdle Deck.
+// window.__pokeidleUltra marca a página: se o jogador sair do ULTRA nela, a sonda lê "saiu" e o vigia não religa.
+const ligarUltra = `(() => { if (document.documentElement.classList.contains('modo-ultra')) return true;` +
+	` window.__pokeidleUltra = 1; document.querySelector('#btn-config')?.click(); document.querySelector('#cfg-ultra')?.click();` +
+	` return document.documentElement.classList.contains('modo-ultra'); })()`
+
+// configurarRecompra manda recompra-N.json ao recompra.js da página. A página recarregada começa sem configuração;
+// fora isso só reenvia quando o arquivo muda, porque configurar de novo zera a pausa da recompra depois de falhas.
+func configurarRecompra(d Deps, n int, l Leitura, e *conta.Estado, out io.Writer) {
+	b, err := os.ReadFile(filepath.Join(d.Dir, fmt.Sprintf("recompra-%d.json", n)))
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		fmt.Fprintf(out, "conta %d: recompra ilegível: %v\n", n, err)
+		return
+	}
+	if !json.Valid(b) {
+		fmt.Fprintf(out, "conta %d: recompra-%d.json não é JSON válido\n", n, n)
+		return
+	}
+	soma := sha256.Sum256(b)
+	marca := hex.EncodeToString(soma[:8])
+	if l.RecompraConfigurada && marca == e.RecompraEnviada {
+		return
+	}
+	js := "window.__deckRecompra ? window.__deckRecompra.configure(" + string(b) + ") : false"
+	if err := d.Navegador.Executar(n, js); err != nil {
+		fmt.Fprintf(out, "conta %d: recompra não configurada: %v\n", n, err)
+		return
+	}
+	e.RecompraEnviada = marca
+	fmt.Fprintf(out, "conta %d: recompra configurada\n", n)
+}
+
+// esperar deixa a conta parada até o operador liberar: fecha o navegador para não disputar a sessão.
+func esperar(d Deps, store conta.Store, n int, motivo string, out io.Writer) {
+	err := mudar(store, n, func(e *conta.Estado) { e.Espera = &conta.Espera{Motivo: motivo, Desde: d.Agora()} })
+	if err != nil {
+		fmt.Fprintf(out, "conta %d: %v\n", n, err)
+		return
+	}
+	if err := d.Unidades.Parar(n); err != nil {
+		fmt.Fprintf(out, "conta %d: em espera, mas o navegador não fechou: %v\n", n, err)
+		return
+	}
+	fmt.Fprintf(out, "conta %d: em espera (%s)\n", n, motivo)
+}

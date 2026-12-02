@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "PokeIdle Server (scripts do PokeIdle Deck)",
+  "version": "1.0.0",
+  "description": "A recompra e os limites de quadros do PokeIdle Deck (github.com/artbruno35/PokeIdleMulti), nas contas do servidor.",
+  "content_scripts": [
+    {
+      "matches": ["https://pokeidle.io/*"],
+      "js": ["limites.js", "recompra.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ]
+}

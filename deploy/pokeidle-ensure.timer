@@ -1,0 +1,9 @@
+[Unit]
+Description=PokeIdle: confere as contas à meia-noite
+
+[Timer]
+OnCalendar=*-*-* 00:00:00
+# Sem Persistent: no boot as contas habilitadas já sobem sozinhas pelo multi-user.target.
+
+[Install]
+WantedBy=timers.target

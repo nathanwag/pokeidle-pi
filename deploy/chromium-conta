@@ -1,0 +1,28 @@
+#!/bin/sh
+# Abre o jogo da conta N na tela virtual, numa grade 2×2 de 960×540 (como o layout Grid do PokeIdle Deck).
+# Uso: chromium-conta N   (chamado pela unit pokeidle@N)
+set -eu
+n=$1
+case "$n" in 1|2|3|4) ;; *) echo "conta inválida: $n" >&2; exit 2 ;; esac
+x=$(( (n - 1) % 2 * 960 ))
+y=$(( (n - 1) / 2 * 540 ))
+ext=$HOME/apps/pokeidle/extensoes
+exts=$ext/deck
+[ -d "$ext/hunt" ] && exts=$exts,$ext/hunt
+# As flags de segundo plano mantêm o jogo no ritmo com a janela tapada ou sem ninguém olhando a tela.
+# A porta de depuração escuta só em 127.0.0.1 (é por ela que o vigia lê a página).
+exec /snap/bin/chromium \
+  --user-data-dir="$HOME/data/pokeidle/perfil-$n" \
+  --remote-debugging-port=$((9220 + n)) \
+  --load-extension="$exts" \
+  --app=https://pokeidle.io/app \
+  --window-position=$x,$y --window-size=960,540 \
+  --force-device-scale-factor=0.8 \
+  --force-prefers-reduced-motion \
+  --disable-background-timer-throttling \
+  --disable-renderer-backgrounding \
+  --disable-backgrounding-occluded-windows \
+  --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion,Translate \
+  --no-first-run --no-default-browser-check --password-store=basic \
+  --hide-crash-restore-bubble --disable-session-crashed-bubble \
+  --mute-audio

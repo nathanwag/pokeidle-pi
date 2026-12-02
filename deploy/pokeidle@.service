@@ -1,0 +1,20 @@
+[Unit]
+Description=PokeIdle: navegador da conta %i
+Requires=pokeidle-tela.service
+After=pokeidle-tela.service pokeidle-janelas.service network-online.target
+PartOf=pokeidle-tela.service
+# Navegador que cai 3 vezes em 10 min fica parado (sem laço de reabertura); o ensure da meia-noite tenta de novo.
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+User=usuario
+Environment=DISPLAY=:1
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/home/usuario/apps/pokeidle/chromium-conta %i
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

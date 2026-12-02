@@ -1,0 +1,79 @@
+package cli_test
+
+import (
+	"bytes"
+	"testing"
+	"time"
+
+	"github.com/nathanwag/pokeidle-server/internal/cli"
+)
+
+// unidades finge o systemd: as contas habilitadas e as que estão rodando.
+type unidades struct {
+	habilitadas map[int]bool
+	ativas      map[int]bool
+	iniciadas   []int
+	paradas     []int
+}
+
+func novasUnidades(habilitadas ...int) *unidades {
+	u := &unidades{habilitadas: map[int]bool{}, ativas: map[int]bool{}}
+	for _, n := range habilitadas {
+		u.habilitadas[n] = true
+	}
+	return u
+}
+
+func (u *unidades) Habilitada(n int) bool { return u.habilitadas[n] }
+func (u *unidades) Ativa(n int) bool      { return u.ativas[n] }
+func (u *unidades) Iniciar(n int) error {
+	u.iniciadas = append(u.iniciadas, n)
+	u.ativas[n] = true
+	return nil
+}
+func (u *unidades) Parar(n int) error {
+	u.paradas = append(u.paradas, n)
+	u.ativas[n] = false
+	return nil
+}
+
+// navegador finge as páginas do jogo: o que cada conta mostra e os scripts mandados a ela.
+type navegador struct {
+	leituras   map[int]cli.Leitura
+	executados map[int][]string
+}
+
+func novoNavegador() *navegador {
+	return &navegador{leituras: map[int]cli.Leitura{}, executados: map[int][]string{}}
+}
+
+func (b *navegador) Ler(n int) (cli.Leitura, error) { return b.leituras[n], nil }
+func (b *navegador) Executar(n int, js string) error {
+	b.executados[n] = append(b.executados[n], js)
+	return nil
+}
+
+type ambiente struct {
+	t   *testing.T
+	dep cli.Deps
+	u   *unidades
+	nav *navegador
+}
+
+func novoAmbiente(t *testing.T, habilitadas ...int) *ambiente {
+	u := novasUnidades(habilitadas...)
+	nav := novoNavegador()
+	agora := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	return &ambiente{t: t, u: u, nav: nav, dep: cli.Deps{
+		Dir: t.TempDir(), Contas: 4, Unidades: u, Navegador: nav, Agora: func() time.Time { return agora },
+	}}
+}
+
+func (a *ambiente) rodar(args ...string) string {
+	a.t.Helper()
+	var out bytes.Buffer
+	if code := cli.Run(args, a.dep, &out); code != 0 {
+		a.t.Fatalf("pokeidle %v: código %d, saída:\n%s", args, code, out.String())
+	}
+	return out.String()
+}
