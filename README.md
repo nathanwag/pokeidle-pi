@@ -5,11 +5,11 @@ As contas do pokeidle.io rodando 24 h no servidor de casa, com a recompra do [Po
 ## Como funciona
 
 - **Tela virtual** (`pokeidle-tela`): um monitor de 1920×1080 que só existe na memória do servidor, com o openbox (`pokeidle-janelas`, janelas sem moldura). Não tem porta de rede: o VNC é um socket Unix (`/run/pokeidle/vnc.sock`), alcançado só pelo túnel SSH.
-- **Barra de cima** (`pokeidle-barra`, a janela de `http://127.0.0.1:3010/barra.html`), como a do Deck: ⏻ de cada conta (liga = habilita e abre, esperando você entrar se o jogo pedir login; desliga = pausa e fecha; o motivo de cada estado fica na dica do mouse), layout **Grade**/**Colunas**/**Ampliar 1–4** (na ampliada as outras seguem caçando fora da vista) e **⚡ ULTRA** de todas as contas abertas.
-- **Uma unit por conta** (`pokeidle@N`): abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, na grade abaixo da barra, com zoom de 80% e as extensões (o cabeçalho informa ao jogo a altura sem ele, e o jogo se escala para caber, sem barra de rolagem):
+- **Fundo do deck** (`pokeidle-deck`, a janela de `http://127.0.0.1:3010/deck.html`, maximizada, sem moldura e sempre atrás), como o PokeIdle Multi: uma faixa em cima com o layout **Grade**/**Colunas**/**Ampliar 1–4** (na ampliada as outras seguem caçando fora da vista) e **⚡ ULTRA** de todas as contas abertas, e os 4 quadros já encaixados. A conta ligada cobre o quadro dela com a janela do jogo; a desligada, fechada ou em espera mostra o motivo e o **⏻ Iniciar** (abre esperando você entrar, se o jogo pedir login). A tela do servidor segue o tamanho da janela do visualizador (redimensionamento remoto): o fundo informa o tamanho novo e os quadros se reorganizam.
+- **Uma unit por conta** (`pokeidle@N`): abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, no quadro dela, com zoom de 80% e as extensões (o cabeçalho informa ao jogo a altura sem ele, e o jogo se escala para caber, sem barra de rolagem):
   - `deck`: o cabeçalho da conta (`deck-ui.js`: estado, há quanto tempo está aberta, ⏻ desligar, ⟳ recarregar, 🛒 a janela de recompra do Deck, ⚔ fila de PvP — botão direito: tela e velocidade das partidas —, 🗳 voto no IdleHub, que aparece laranja quando liberado e abre a página de voto numa janela com ✕, e ⚡ ULTRA), a recompra (`recompra.js`), a fila de PvP (`pvp.js`) e os limites de quadros (15 fps) e de sprites (660 ms) copiados do PokeIdle Deck (MIT; commit em `extensao/deck/ORIGEM`). O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas abertas;
   - `hunt`: o /hunt for PokeIdle, copiado do Deck do PC no deploy.
-- **Painel** (`pokeidle-painel`, `pokeidle serve` em 127.0.0.1:3010): a API da barra, a ponte com os cabeçalhos dentro do jogo (um binding do CDP por conta, sem rede) e o vigia, que a cada minuto lê a página de cada conta aberta (pela porta de depuração do Chromium, só em 127.0.0.1) e:
+- **Painel** (`pokeidle-painel`, `pokeidle serve` em 127.0.0.1:3010): a API do fundo do deck, a ponte com os cabeçalhos dentro do jogo (um binding do CDP por conta, sem rede) e o vigia, que a cada minuto lê a página de cada conta aberta (pela porta de depuração do Chromium, só em 127.0.0.1) e:
   - "Conta aberta em outro lugar" → põe a conta **em espera** e fecha o navegador (não disputa a sessão com o PC);
   - tela de login em duas leituras seguidas → **em espera** ("o jogo pediu login");
   - manda `recompra-N.json` ao `recompra.js` e `pvp-N.json` ao `pvp.js` quando a página carrega ou quando o arquivo muda;
@@ -22,7 +22,7 @@ Conta "habilitada" é a que tem a unit habilitada (`sudo systemctl enable pokeid
 
 ## Do PC
 
-- **Abrir a tela:** atalho **PokeIdle Server** na área de trabalho (precisa do servidor acessível por SSH). Fechar a janela fecha só o túnel; o jogo continua no servidor. F8 abre o menu do visualizador (tela cheia, etc.).
+- **Abrir a tela:** atalho **PokeIdle Server** na área de trabalho (precisa do servidor acessível por SSH). O visualizador abre maximizado e a tela do servidor fica do tamanho exato dele, sem barras de rolagem; F8 abre o menu (tela cheia, etc.). Fechar a janela fecha só o túnel; o jogo continua no servidor.
 - Instalar o atalho num PC novo: `vncviewer64.exe` do [TigerVNC](https://sourceforge.net/projects/tigervnc/files/stable/) em `%LOCALAPPDATA%\Programs\PokeIdleServer` e `powershell -ExecutionPolicy Bypass -File windows\instalar-atalho.ps1`.
 
 ## Comandos (no servidor: `ssh servidor`, depois `pokeidle …`)
@@ -31,7 +31,7 @@ O executável é `~/apps/pokeidle/pokeidle` e usa `DATA_DIR=~/data/pokeidle`. Pa
 
 | Quero… | Comando |
 |---|---|
-| Ver como estão as contas | `pokeidle status` (ou a barra de cima) |
+| Ver como estão as contas | `pokeidle status` (ou a tela do deck) |
 | Rodar JS na página de uma conta (diagnóstico) | `pokeidle eval N 'js'` |
 | Jogar uma conta no PC | `pokeidle pause N` (fecha o navegador dela no servidor) |
 | Devolver a conta para o servidor / tirar da espera | `pokeidle resume N` |

@@ -1,11 +1,22 @@
 #!/bin/sh
-# Abre o jogo da conta N na tela virtual, numa grade 2×2 de 960×522, abaixo da barra de 36 px (como o layout Grid do PokeIdle Deck).
+# Abre o jogo da conta N na tela virtual, em cima do quadro dela no fundo do deck (o layout e o tamanho da tela vêm do
+# painel; sem resposta, a grade 2×2 de uma tela 1920×1080).
 # Uso: chromium-conta N   (chamado pela unit pokeidle@N)
 set -eu
 n=$1
 case "$n" in 1|2|3|4) ;; *) echo "conta inválida: $n" >&2; exit 2 ;; esac
-x=$(( (n - 1) % 2 * 960 ))
-y=$(( 36 + (n - 1) / 2 * 522 ))
+set -- $(python3 - "$n" <<'PY'
+import json, sys, urllib.request
+n = sys.argv[1]
+try:
+    q = json.load(urllib.request.urlopen("http://127.0.0.1:3010/api/layout", timeout=3))["quadros"][n]
+    print(q["x"], q["y"], q["l"], q["a"])
+except Exception:
+    i = int(n) - 1
+    print(i % 2 * 960, 36 + i // 2 * 522, 960, 522)
+PY
+)
+x=$1 y=$2 l=$3 a=$4
 ext=$HOME/apps/pokeidle/extensoes
 exts=$ext/deck
 [ -d "$ext/hunt" ] && exts=$exts,$ext/hunt
@@ -34,7 +45,7 @@ exec /snap/bin/chromium \
   --remote-debugging-port=$((9220 + n)) \
   --load-extension="$exts" \
   --app=https://pokeidle.io/app \
-  --window-position=$x,$y --window-size=960,522 \
+  --window-position=$x,$y --window-size=$l,$a \
   --lang=pt-BR \
   --force-prefers-reduced-motion \
   --disable-background-timer-throttling \

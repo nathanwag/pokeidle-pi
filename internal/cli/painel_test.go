@@ -173,3 +173,20 @@ func TestLigarPeloPainelEsperaOLoginSemPorEmEspera(t *testing.T) {
 		t.Fatalf("paradas = %v: conta ligada pelo ⏻ na tela de login espera você entrar", a.u.paradas)
 	}
 }
+
+func TestTamanhoNovoDaTelaReposicionaAsContasAbertas(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+
+	code, corpo := a.api("POST", "/api/tela", `{"l":2048,"a":1104}`)
+
+	if code != http.StatusOK {
+		t.Fatalf("código %d: %s", code, corpo)
+	}
+	if a.nav.janelas[1] != (cli.Retangulo{X: 0, Y: 36, L: 1024, A: 534}) {
+		t.Fatalf("janela da conta 1 = %+v", a.nav.janelas[1])
+	}
+	if _, corpo := a.api("GET", "/api/layout", ""); !strings.Contains(corpo, `"quadros"`) {
+		t.Fatalf("o layout não diz onde fica cada quadro (o fundo desenha as contas desligadas): %s", corpo)
+	}
+}

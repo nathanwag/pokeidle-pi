@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>PokeIdle Server</title>
+<style>
+  /* O fundo do deck: fica atrás das janelas das contas (openbox: camada de baixo, maximizado). Cada conta ligada cobre
+     o quadro dela com a janela do jogo; a desligada mostra o quadro vazio com o ⏻. As cores são as do Deck (Theme.cs). */
+  :root { --fundo: #111117; --barra: #191921; --hover: #2c2c3a; --borda: #30303e; --roxo: #7c5cff; --roxo-esc: #3a306e;
+    --texto: #e4e4ee; --mudo: #8a8a9e; --ok: #2ecc71; --warn: #f1c40f; --bad: #e74c3c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); overflow: hidden;
+    font: 13px/1 "Segoe UI", Inter, "Noto Sans", sans-serif; font-feature-settings: "tnum" 1; user-select: none; }
+  .faixa { position: fixed; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: center; gap: 8px;
+    padding: 0 10px; background: var(--barra); border-bottom: 1px solid var(--borda); }
+  .marca { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; padding-right: 6px; }
+  .marca i { width: 9px; height: 9px; background: var(--roxo); transform: rotate(45deg); border-radius: 2px; }
+  .sep { width: 1px; height: 20px; background: var(--borda); }
+  .grupo { display: flex; border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; height: 26px; }
+  .grupo button, .grupo span { background: transparent; color: var(--mudo); border: 0; padding: 0 10px; font: inherit;
+    display: grid; place-items: center; white-space: nowrap; }
+  .grupo button { cursor: pointer; }
+  .grupo button[data-conta] { width: 28px; padding: 0; }
+  .grupo > * + * { border-left: 1px solid var(--borda); }
+  .grupo button:hover { background: var(--hover); color: var(--texto); }
+  .grupo button.sel { background: var(--roxo-esc); color: var(--texto); }
+  .botao { height: 26px; display: flex; align-items: center; gap: 6px; background: transparent; color: var(--texto);
+    border: 1px solid var(--borda); border-radius: 6px; padding: 0 10px; cursor: pointer; font: inherit; white-space: nowrap; }
+  .botao:hover { background: var(--hover); }
+  .botao svg { width: 14px; height: 14px; }
+  .botao.on { color: var(--warn); border-color: #5a4a10; }
+  .espaco { flex: 1; }
+  .info { color: var(--mudo); font-size: 12px; white-space: nowrap; }
+  .info.bad { color: var(--bad); }
+
+  /* Os quadros: o mesmo cabeçalho de 26 px que a conta ligada mostra dentro do jogo. */
+  .quadro { position: fixed; display: flex; flex-direction: column; border: 1px solid #1c1c25; background: var(--fundo); }
+  .cab { height: 26px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; background: var(--barra);
+    border-bottom: 1px solid var(--borda); font-size: 12px; }
+  .cab b { font-weight: 600; }
+  .ponto { width: 8px; height: 8px; border-radius: 50%; background: #50505f; }
+  .ponto.ok { background: var(--ok); } .ponto.warn { background: var(--warn); } .ponto.bad { background: var(--bad); }
+  .cab small { color: var(--mudo); font-size: 12px; }
+  .cab small.bad { color: var(--bad); } .cab small.warn { color: var(--warn); }
+  .corpo { flex: 1; display: grid; place-items: center; align-content: center; gap: 14px; text-align: center; padding: 20px; }
+  .corpo p { margin: 0; color: var(--mudo); font-size: 13px; line-height: 1.45; max-width: 380px; }
+  .corpo p.bad { color: var(--bad); }
+  .iniciar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px; border-radius: 8px; cursor: pointer;
+    background: var(--roxo-esc); color: var(--texto); border: 1px solid var(--roxo); font: 600 14px "Segoe UI", Inter, sans-serif; }
+  .iniciar:hover { background: #4a3d8c; }
+  .iniciar svg { width: 18px; height: 18px; }
+  .iniciar:disabled { opacity: .6; cursor: default; }
+</style>
+</head>
+<body>
+<div class="faixa">
+  <span class="marca"><i></i>PokeIdle Server</span>
+  <span class="sep"></span>
+  <div class="grupo" id="layout">
+    <button data-modo="grade" title="Grade 2×2">Grade</button>
+    <button data-modo="colunas" title="Quatro colunas">Colunas</button>
+  </div>
+  <div class="grupo" id="ampliar" title="Ampliar uma conta (as outras continuam caçando fora da vista). Duplo clique no cabeçalho da conta também amplia.">
+    <span>Ampliar</span>
+    <button data-conta="1">1</button><button data-conta="2">2</button><button data-conta="3">3</button><button data-conta="4">4</button>
+  </div>
+  <button class="botao" id="ultra" title="Ligar ou desligar o ULTRA em todas as contas abertas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+    <span>ULTRA</span>
+  </button>
+  <span class="espaco"></span>
+  <span class="info" id="info"></span>
+</div>
+<div id="quadros"></div>
+<script>
+  const POWER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>';
+  let contas = [], layout = { modo: 'grade', quadros: {} };
+  const abrindo = new Set();
+
+  async function api(metodo, caminho, corpo) {
+    const r = await fetch(caminho, { method: metodo, headers: { 'Content-Type': 'application/json' },
+      body: corpo == null ? undefined : JSON.stringify(corpo) });
+    const dados = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(dados?.erro || `erro ${r.status}`);
+    return dados;
+  }
+
+  // O quadro da conta sem janela: [tom do ponto, estado curto, explicação, mostra o ⏻ Iniciar]
+  function quadro(c) {
+    if (abrindo.has(c.n) || (c.ativa && !c.leitura)) return ['warn', 'abrindo…', 'Abrindo o navegador da conta.', false];
+    if (c.ativa) return ['ok', 'aberta', 'A janela da conta está saindo do lugar; ela volta em até 1 minuto.', false];
+    if (c.espera) return ['bad', 'em espera', c.espera.motivo.includes('login')
+      ? 'Parada: o jogo pediu login. Inicie e entre nesta janela.'
+      : `Parada: ${c.espera.motivo}. Ela não reabre sozinha para não derrubar a sessão que está aberta em outro lugar.`, true];
+    if (c.pausada || !c.habilitada) return ['', 'desligada', 'Desligada. Inicie para caçar nesta conta; se o jogo pedir login, entre nesta janela.', true];
+    return ['warn', 'fechada', 'O navegador fechou. A meia-noite reabre, ou inicie agora.', true];
+  }
+
+  function desenhar() {
+    const caixa = document.getElementById('quadros');
+    caixa.innerHTML = contas.map((c) => {
+      const r = layout.quadros?.[c.n];
+      if (!r) return '';
+      const [tom, estado, texto, botao] = quadro(c);
+      return `<div class="quadro" style="left:${r.x}px;top:${r.y}px;width:${r.l}px;height:${r.a}px">
+        <div class="cab"><span class="ponto ${tom}"></span><b>Conta ${c.n}</b><small class="${tom === 'ok' ? '' : tom}">${estado}</small></div>
+        <div class="corpo"><p class="${tom === 'bad' ? 'bad' : ''}">${texto}</p>
+          ${botao ? `<button class="iniciar" data-iniciar="${c.n}">${POWER}Iniciar a Conta ${c.n}</button>` : ''}</div>
+      </div>`;
+    }).join('');
+    for (const b of document.querySelectorAll('#layout button')) b.classList.toggle('sel', layout.modo === b.dataset.modo);
+    for (const b of document.querySelectorAll('#ampliar button[data-conta]'))
+      b.classList.toggle('sel', layout.modo === 'ampliada' && layout.conta === Number(b.dataset.conta));
+    const abertas = contas.filter((c) => c.ativa && c.leitura?.leitura?.noJogo);
+    const ultra = abertas.filter((c) => c.leitura.leitura.ultra === 'ligado').length;
+    const u = document.getElementById('ultra');
+    u.classList.toggle('on', abertas.length > 0 && ultra === abertas.length);
+    u.querySelector('span').textContent = abertas.length ? `ULTRA ${ultra}/${abertas.length}` : 'ULTRA';
+    const info = document.getElementById('info');
+    info.textContent = `${abertas.length} de 4 caçando`;
+    info.title = 'À meia-noite, as contas ligadas que fecharam abrem de novo (as em espera e as desligadas, não).';
+    info.className = 'info';
+  }
+
+  async function atualizar() {
+    try {
+      [contas, layout] = await Promise.all([api('GET', '/api/contas'), api('GET', '/api/layout')]);
+      for (const c of contas) if (c.ativa && c.leitura) abrindo.delete(c.n);
+      desenhar();
+    } catch (e) {
+      const i = document.getElementById('info');
+      i.textContent = `sem resposta do pokeidle-painel: ${e.message}`;
+      i.className = 'info bad';
+    }
+  }
+
+  // A tela do servidor segue a janela do visualizador: este fundo, maximizado, tem o tamanho dela.
+  let tamanho = '';
+  async function informarTamanho() {
+    const t = `${innerWidth}x${innerHeight}`;
+    if (t === tamanho) return;
+    tamanho = t;
+    try { await api('POST', '/api/tela', { l: innerWidth, a: innerHeight }); } catch { tamanho = ''; }
+    atualizar();
+  }
+  addEventListener('resize', () => setTimeout(informarTamanho, 300));
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    try {
+      if (b.dataset.iniciar) {
+        const n = Number(b.dataset.iniciar);
+        abrindo.add(n);
+        b.disabled = true;
+        desenhar();
+        await api('POST', `/api/contas/${n}/ligar`);
+        setTimeout(() => { abrindo.delete(n); atualizar(); }, 90000);
+      } else if (b.dataset.modo) {
+        await api('POST', '/api/layout', { modo: b.dataset.modo });
+      } else if (b.dataset.conta) {
+        const n = Number(b.dataset.conta);
+        await api('POST', '/api/layout', layout.modo === 'ampliada' && layout.conta === n ? { modo: 'grade' } : { modo: 'ampliada', conta: n });
+      } else if (b.id === 'ultra') {
+        await api('POST', '/api/ultra', { on: !b.classList.contains('on') });
+      }
+    } catch (err) {
+      document.getElementById('info').textContent = err.message;
+      document.getElementById('info').className = 'info bad';
+    }
+    atualizar();
+  });
+
+  informarTamanho();
+  setInterval(atualizar, 3000);
+  setInterval(informarTamanho, 5000);
+</script>
+</body>
+</html>

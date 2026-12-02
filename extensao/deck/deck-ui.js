@@ -112,6 +112,11 @@
     .registro pre { margin: 8px 0 0; background: #14141b; border: 1px solid #30303e; border-radius: 6px; padding: 8px;
       max-height: 120px; overflow: auto; font: 11.5px Consolas, "DejaVu Sans Mono", monospace; color: #cfcfe0; white-space: pre-wrap; }
     .erro { color: #e74c3c; }
+    .janela.caixa { width: 420px; }
+    .caixa .texto { margin: 0; padding: 10px 14px 4px; color: #b8b8c8; line-height: 1.45; font-size: 13px; }
+    .botoes { display: flex; gap: 8px; }
+    button.fechar.perigo { background: #e74c3c; border-color: #e74c3c; color: #fff; }
+    button.fechar.perigo:hover { background: #c0392b; }
   `;
 
   const host = document.createElement('pokeidle-deck');
@@ -120,7 +125,7 @@
     <div class="barra">
       <span class="ponto"></span><span class="nome">Conta</span><span class="tempo"></span><span class="aviso"></span>
       <span class="espaco"></span>
-      <button class="btn" data-acao="power" title="Desligar esta conta (o navegador dela fecha; religue pela barra de cima)">${icone('power')}</button>
+      <button class="btn" data-acao="power" title="Desligar esta conta (o navegador dela fecha; o quadro fica com o ⏻ Iniciar)">${icone('power')}</button>
       <button class="btn" data-acao="reload" title="Recarregar">${icone('reload')}</button>
       <button class="btn" data-acao="cart" title="Recompra">${icone('cart')}</button>
       <button class="btn" data-acao="pvp" title="Fila de PvP (botão direito: tela e velocidade das partidas)">${icone('swords')}</button>
@@ -232,7 +237,7 @@
     e.preventDefault();
     const n = window.__deckConta;
     let cfg;
-    try { cfg = await api('GET', `/api/contas/${n}/pvp`); } catch (err) { alert(err.message); return; }
+    try { cfg = await api('GET', `/api/contas/${n}/pvp`); } catch (err) { avisar(err.message); return; }
     const op = (campo, valor, texto) => `<button data-campo="${campo}" data-valor="${valor}" class="${cfg[campo] === valor ? 'sel' : ''}">${texto}</button>`;
     menu.innerHTML = '<div class="sec">Tela da batalha</div>' + op('tela', 'off', 'Escondida (o jogo só avisa o resultado)')
       + op('tela', 'mini', 'Minimizada (a janelinha do canto)') + op('tela', 'completa', 'Mostrada (o replay na tela)')
@@ -242,7 +247,7 @@
       const b = ev.target.closest('[data-campo]');
       if (!b) return;
       const v = b.dataset.campo === 'vel' ? Number(b.dataset.valor) : b.dataset.valor;
-      try { await api('PUT', `/api/contas/${n}/pvp`, { ...cfg, [b.dataset.campo]: v }); } catch (err) { alert(err.message); }
+      try { await api('PUT', `/api/contas/${n}/pvp`, { ...cfg, [b.dataset.campo]: v }); } catch (err) { avisar(err.message); }
       menu.hidden = true;
     };
   });
@@ -254,7 +259,8 @@
     const n = window.__deckConta;
     try {
       if (b.dataset.acao === 'power') {
-        if (confirm(`Desligar a Conta ${n}? O navegador dela fecha e ela só volta pelo ⏻ da barra de cima.`)) await api('POST', `/api/contas/${n}/desligar`);
+        if (await confirmar(`Desligar a Conta ${n}?`, 'O navegador dela fecha e o quadro fica vazio, com o ⏻ para iniciar de novo. A meia-noite não reabre conta desligada.', 'Desligar'))
+          await api('POST', `/api/contas/${n}/desligar`);
       } else if (b.dataset.acao === 'reload') {
         await api('POST', `/api/contas/${n}/recarregar`);
       } else if (b.dataset.acao === 'ultra') {
@@ -269,9 +275,44 @@
         setTimeout(consultarVoto, 60000);
       }
     } catch (err) {
-      alert(err.message);
+      avisar(err.message);
     }
     setTimeout(atualizar, 300);
+  });
+
+  // As caixas do Deck (escuras, botão com o verbo, o que desliga em vermelho), no lugar do confirm/alert do navegador.
+  function caixa(titulo, texto, botoes) {
+    return new Promise((fim) => {
+      const f = document.createElement('div');
+      f.className = 'fundo';
+      f.innerHTML = `<div class="janela caixa" role="alertdialog"><div class="topo"><span class="titulo"></span></div>
+        <p class="texto"></p><div class="rodape"><span></span><span class="botoes"></span></div></div>`;
+      f.querySelector('.titulo').textContent = titulo;
+      f.querySelector('.texto').textContent = texto;
+      const lugar = f.querySelector('.botoes');
+      for (const [rotulo, valor, classe] of botoes) {
+        const b = document.createElement('button');
+        b.className = `fechar ${classe || ''}`;
+        b.textContent = rotulo;
+        b.onclick = () => { f.remove(); fim(valor); };
+        lugar.appendChild(b);
+      }
+      f.addEventListener('click', (e) => { if (e.target === f) { f.remove(); fim(false); } });
+      raiz.appendChild(f);
+      lugar.lastChild?.focus();
+    });
+  }
+  const confirmar = (titulo, texto, verbo) => caixa(titulo, texto, [['Cancelar', false], [verbo, true, 'perigo']]);
+  const avisar = (texto) => caixa('PokeIdle Server', texto, [['Fechar', true]]);
+
+  // Duplo clique no cabeçalho amplia a conta (ou volta para a grade), como no Deck.
+  raiz.addEventListener('dblclick', async (e) => {
+    if (e.target.closest('button') || !e.target.closest('.barra')) return;
+    const n = window.__deckConta;
+    try {
+      const l = await api('GET', '/api/layout');
+      await api('POST', '/api/layout', l.modo === 'ampliada' && l.conta === n ? { modo: 'grade' } : { modo: 'ampliada', conta: n });
+    } catch (err) { avisar(err.message); }
   });
 
   // A janela de recompra do Deck (RestockWindow.cs): Pokébola e Revives lado a lado, Poções embaixo, ouro mínimo e o
@@ -281,7 +322,7 @@
 
   async function abrirRecompra(n) {
     let cfg;
-    try { cfg = await api('GET', `/api/contas/${n}/recompra`); } catch (err) { alert(err.message); return; }
+    try { cfg = await api('GET', `/api/contas/${n}/recompra`); } catch (err) { avisar(err.message); return; }
     const fundo = document.createElement('div');
     fundo.className = 'fundo';
     fundo.innerHTML = `

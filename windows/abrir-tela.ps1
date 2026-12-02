@@ -18,9 +18,10 @@ try {
         [Windows.MessageBox]::Show("Não conectou no servidor. Confira se 'ssh servidor' funciona.", 'PokeIdle Server') | Out-Null
         return
     }
-    # RemoteResize=0: redimensionar a janela não muda a tela do servidor (as contas ficam na grade 2×2).
+    # Maximizada e com RemoteResize: a tela do servidor passa a ter o tamanho exato desta janela (sem barras de rolagem, em
+    # qualquer monitor), e os quadros das contas se reorganizam. F8 → Full screen também acompanha.
     Start-Process "$pasta\vncviewer64.exe" -Wait -ArgumentList @(
-        "localhost::$porta", '-RemoteResize=0', '-Shared=1', '-SecurityTypes=None')
+        "localhost::$porta", '-Maximize=1', '-RemoteResize=1', '-Shared=1', '-SecurityTypes=None')
 } finally {
     if (-not $tunel.HasExited) { Stop-Process -Id $tunel.Id -Force }
 }

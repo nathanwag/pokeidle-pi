@@ -14,7 +14,7 @@ import (
 	"github.com/nathanwag/pokeidle-server/internal/conta"
 )
 
-// Painel é a API da barra de cima e dos cabeçalhos das contas (o "deck" do servidor). Só escuta em 127.0.0.1: a barra é
+// Painel é a API do fundo do deck e dos cabeçalhos das contas. Só escuta em 127.0.0.1: o fundo é
 // uma janela da própria tela virtual, e os botões dentro do jogo chegam pela ponte do CDP, não pela rede.
 func Painel(d Deps) http.Handler {
 	store := conta.Store{Dir: d.Dir}
@@ -97,7 +97,24 @@ func Painel(d Deps) http.Handler {
 	}))
 	rotasPvp(m, d, store)
 	m.HandleFunc("GET /api/layout", func(w http.ResponseWriter, r *http.Request) {
-		responder(w, lerLayout(d))
+		l, t := lerLayout(d), lerTela(d)
+		responder(w, map[string]any{"modo": l.Modo, "conta": l.Conta, "tela": t, "quadros": Posicoes(l, t)})
+	})
+	m.HandleFunc("POST /api/tela", func(w http.ResponseWriter, r *http.Request) {
+		var t Tela
+		if json.NewDecoder(r.Body).Decode(&t) != nil || t.L < 640 || t.A < 400 {
+			falhar(w, http.StatusBadRequest, "tela: {\"l\": largura, \"a\": altura}, no mínimo 640×400")
+			return
+		}
+		if t != lerTela(d) {
+			b, _ := json.Marshal(t)
+			if err := os.WriteFile(filepath.Join(d.Dir, "tela.json"), b, 0o644); err != nil {
+				falhar(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			posicionar(d, lerLayout(d))
+		}
+		responder(w, t)
 	})
 	m.HandleFunc("POST /api/layout", func(w http.ResponseWriter, r *http.Request) {
 		var l Layout
@@ -148,7 +165,7 @@ func falhar(w http.ResponseWriter, code int, msg string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"erro": msg})
 }
 
-// ContaPainel é uma conta como a barra e o cabeçalho mostram.
+// ContaPainel é uma conta como o fundo do deck e o cabeçalho mostram.
 type ContaPainel struct {
 	N               int            `json:"n"`
 	Habilitada      bool           `json:"habilitada"`
@@ -244,7 +261,7 @@ func lerLayout(d Deps) Layout {
 }
 
 func posicionar(d Deps, l Layout) {
-	pos := Posicoes(l)
+	pos := Posicoes(l, lerTela(d))
 	for n := 1; n <= d.Contas; n++ {
 		if d.Unidades.Ativa(n) {
 			_ = d.Navegador.Posicionar(n, pos[n])
