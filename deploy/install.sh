@@ -17,6 +17,12 @@ snap list chromium >/dev/null 2>&1 || sudo snap install chromium
 # Sem linger, /run/user/1000 some quando ninguém está logado por SSH, e o Chromium (snap) precisa dele.
 [ "$(loginctl show-user usuario -p Linger --value 2>/dev/null)" = yes ] || sudo loginctl enable-linger usuario
 
+# Sem barra de tarefas, janela minimizada some: o openbox fica sem o botão de minimizar (I do titleLayout).
+mkdir -p "$HOME/.config/openbox"
+[ -f "$HOME/.config/openbox/rc.xml" ] || cp /etc/xdg/openbox/rc.xml "$HOME/.config/openbox/rc.xml"
+sed -i 's#<titleLayout>NLIMC</titleLayout>#<titleLayout>NLMC</titleLayout>#' "$HOME/.config/openbox/rc.xml"
+DISPLAY=:1 openbox --reconfigure 2>/dev/null || true
+
 mkdir -p "$HOME/data/pokeidle"
 chmod +x "$app/chromium-conta" "$app/pokeidle"
 
