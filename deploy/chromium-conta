@@ -1,23 +1,41 @@
 #!/bin/sh
-# Abre o jogo da conta N na tela virtual, numa grade 2×2 de 960×540 (como o layout Grid do PokeIdle Deck).
+# Abre o jogo da conta N na tela virtual, numa grade 2×2 de 960×522, abaixo da barra de 36 px (como o layout Grid do PokeIdle Deck).
 # Uso: chromium-conta N   (chamado pela unit pokeidle@N)
 set -eu
 n=$1
 case "$n" in 1|2|3|4) ;; *) echo "conta inválida: $n" >&2; exit 2 ;; esac
 x=$(( (n - 1) % 2 * 960 ))
-y=$(( (n - 1) / 2 * 540 ))
+y=$(( 36 + (n - 1) / 2 * 522 ))
 ext=$HOME/apps/pokeidle/extensoes
 exts=$ext/deck
 [ -d "$ext/hunt" ] && exts=$exts,$ext/hunt
+# Zoom de 80% (o do Deck) como zoom padrão do perfil: o fator de escala do Chromium encolheria a janela junto.
+# O nível do Chromium é log na base 1,2: 0,8 → -1,2239.
+perfil=$HOME/data/pokeidle/perfil-$n
+python3 - "$perfil/Default/Preferences" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+os.makedirs(os.path.dirname(p), exist_ok=True)
+try:
+    prefs = json.load(open(p))
+except (OSError, ValueError):
+    prefs = {}
+prefs.setdefault("partition", {}).setdefault("default_zoom_level", {})["x"] = -1.2239010857415449
+prefs.setdefault("intl", {})["accept_languages"] = "pt-BR,pt"
+prefs.setdefault("translate", {})["enabled"] = False
+json.dump(prefs, open(p, "w"))
+PY
 # As flags de segundo plano mantêm o jogo no ritmo com a janela tapada ou sem ninguém olhando a tela.
 # A porta de depuração escuta só em 127.0.0.1 (é por ela que o vigia lê a página).
+# No Linux o Chromium escolhe o idioma (e o navigator.language que o jogo lê) pelo ambiente, não pelo --lang.
+export LANGUAGE=pt_BR LANG=pt_BR.UTF-8
 exec /snap/bin/chromium \
-  --user-data-dir="$HOME/data/pokeidle/perfil-$n" \
+  --user-data-dir="$perfil" \
   --remote-debugging-port=$((9220 + n)) \
   --load-extension="$exts" \
   --app=https://pokeidle.io/app \
-  --window-position=$x,$y --window-size=960,540 \
-  --force-device-scale-factor=0.8 \
+  --window-position=$x,$y --window-size=960,522 \
+  --lang=pt-BR \
   --force-prefers-reduced-motion \
   --disable-background-timer-throttling \
   --disable-renderer-backgrounding \

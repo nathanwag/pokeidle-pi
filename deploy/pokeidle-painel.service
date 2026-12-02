@@ -1,0 +1,15 @@
+[Unit]
+Description=PokeIdle: painel (vigia das contas, barra de cima e botões dentro do jogo)
+After=pokeidle-tela.service
+
+[Service]
+User=usuario
+Environment=DATA_DIR=/home/usuario/data/pokeidle
+# Só em 127.0.0.1: a barra é uma janela da própria tela virtual; os botões do jogo chegam pela ponte do CDP.
+Environment=ADDR=127.0.0.1:3010
+ExecStart=/home/usuario/apps/pokeidle/pokeidle serve
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

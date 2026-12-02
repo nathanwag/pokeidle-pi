@@ -6,7 +6,7 @@
   "content_scripts": [
     {
       "matches": ["https://pokeidle.io/*"],
-      "js": ["limites.js", "recompra.js"],
+      "js": ["limites.js", "recompra.js", "deck-ui.js"],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": false

@@ -32,3 +32,14 @@ func TestStatusMostraEsperaPausaEORegistroDaRecompra(t *testing.T) {
 		}
 	}
 }
+
+func TestEvalRodaOScriptNaPaginaDaConta(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+
+	a.rodar("eval", "1", "document.title")
+
+	if len(a.nav.executados[1]) != 1 || a.nav.executados[1][0] != "document.title" {
+		t.Fatalf("executados = %q", a.nav.executados[1])
+	}
+}

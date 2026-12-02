@@ -1,0 +1,162 @@
+package cli_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nathanwag/pokeidle-server/internal/cli"
+)
+
+func (a *ambiente) api(metodo, caminho, corpo string) (int, string) {
+	a.t.Helper()
+	req := httptest.NewRequest(metodo, caminho, strings.NewReader(corpo))
+	rec := httptest.NewRecorder()
+	cli.Painel(a.dep).ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
+func TestLigarContaDesabilitadaHabilitaEAbre(t *testing.T) {
+	a := novoAmbiente(t, 1)
+
+	code, corpo := a.api("POST", "/api/contas/3/ligar", "")
+
+	if code != http.StatusOK {
+		t.Fatalf("código %d: %s", code, corpo)
+	}
+	if !a.u.habilitadas[3] || !slices.Equal(a.u.iniciadas, []int{3}) {
+		t.Fatalf("habilitadas = %v, iniciadas = %v: quer a 3 habilitada e aberta", a.u.habilitadas, a.u.iniciadas)
+	}
+}
+
+func TestDesligarPausaEFechaEAListaMostra(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+
+	a.api("POST", "/api/contas/1/desligar", "")
+	_, corpo := a.api("GET", "/api/contas", "")
+
+	var contas []struct {
+		N       int  `json:"n"`
+		Ativa   bool `json:"ativa"`
+		Pausada bool `json:"pausada"`
+	}
+	if err := json.Unmarshal([]byte(corpo), &contas); err != nil {
+		t.Fatalf("lista não é JSON: %v\n%s", err, corpo)
+	}
+	if len(contas) != 4 || contas[0].N != 1 || contas[0].Ativa || !contas[0].Pausada {
+		t.Fatalf("contas = %+v, quer a 1 fechada e pausada", contas)
+	}
+	if !slices.Equal(a.u.paradas, []int{1}) {
+		t.Fatalf("paradas = %v", a.u.paradas)
+	}
+}
+
+func TestReligarContaDesligadaTiraAPausa(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+	a.api("POST", "/api/contas/1/desligar", "")
+
+	a.api("POST", "/api/contas/1/ligar", "")
+
+	if !slices.Equal(a.u.iniciadas, []int{1}) {
+		t.Fatalf("iniciadas = %v", a.u.iniciadas)
+	}
+	if saida := a.rodar("ensure"); strings.Contains(saida, "pausada") {
+		t.Fatalf("continua pausada:\n%s", saida)
+	}
+}
+
+func TestRecompraSemArquivoVemComOsValoresDeFabricaDoDeckDesligada(t *testing.T) {
+	a := novoAmbiente(t, 1)
+
+	_, corpo := a.api("GET", "/api/contas/1/recompra", "")
+
+	var r struct {
+		On    bool `json:"on"`
+		Balls struct {
+			On         bool
+			ID         int `json:"id"`
+			Buy, Below int64
+		} `json:"balls"`
+		GoldFloor int64 `json:"goldFloor"`
+	}
+	if err := json.Unmarshal([]byte(corpo), &r); err != nil {
+		t.Fatalf("%v: %s", err, corpo)
+	}
+	if r.On || r.Balls.ID != 1 || r.Balls.Buy != 500 || r.Balls.Below != 100 || r.GoldFloor != 10000 {
+		t.Fatalf("recompra de fábrica = %+v (Deck: desligada, Poke Ball 500 abaixo de 100, ouro mínimo 10.000)", r)
+	}
+}
+
+func TestSalvarRecompraGravaOArquivoEMandaNaHoraParaAContaAberta(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+
+	code, corpo := a.api("PUT", "/api/contas/1/recompra", recompraPequena)
+
+	if code != http.StatusOK {
+		t.Fatalf("código %d: %s", code, corpo)
+	}
+	b, err := os.ReadFile(filepath.Join(a.dep.Dir, "recompra-1.json"))
+	if err != nil || !strings.Contains(string(b), `"buy": 50`) {
+		t.Fatalf("arquivo = %s (%v)", b, err)
+	}
+	if n := len(configuracoes(a.nav.executados[1])); n != 1 {
+		t.Fatalf("configure mandado %d vezes, quer 1 na hora", n)
+	}
+}
+
+func TestRecompraInvalidaERecusada(t *testing.T) {
+	a := novoAmbiente(t, 1)
+
+	code, _ := a.api("PUT", "/api/contas/1/recompra", `{"on": tr`)
+
+	if code != http.StatusBadRequest {
+		t.Fatalf("código %d, quer 400", code)
+	}
+}
+
+func TestLayoutPosicionaAsContasAbertasEFicaGuardado(t *testing.T) {
+	a := novoAmbiente(t, 1, 2)
+	a.u.ativas[1] = true
+	a.u.ativas[2] = true
+
+	a.api("POST", "/api/layout", `{"modo":"ampliada","conta":2}`)
+	_, corpo := a.api("GET", "/api/layout", "")
+
+	if a.nav.janelas[2] != (cli.Retangulo{X: 0, Y: 36, L: 1920, A: 1044}) || a.nav.janelas[1].X < 1920 {
+		t.Fatalf("janelas = %+v", a.nav.janelas)
+	}
+	if !strings.Contains(corpo, `"ampliada"`) {
+		t.Fatalf("layout guardado = %s", corpo)
+	}
+}
+
+func TestUltraDeTodasMandaParaCadaContaAberta(t *testing.T) {
+	a := novoAmbiente(t, 1, 2, 3)
+	a.u.ativas[1] = true
+	a.u.ativas[3] = true
+
+	a.api("POST", "/api/ultra", `{"on":true}`)
+
+	if len(a.nav.executados[1]) != 1 || len(a.nav.executados[3]) != 1 || len(a.nav.executados[2]) != 0 {
+		t.Fatalf("executados = %v", a.nav.executados)
+	}
+}
+
+func TestRecarregar(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+
+	a.api("POST", "/api/contas/1/recarregar", "")
+
+	if !slices.Equal(a.nav.recarregadas, []int{1}) {
+		t.Fatalf("recarregadas = %v", a.nav.recarregadas)
+	}
+}

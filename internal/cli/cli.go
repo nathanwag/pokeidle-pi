@@ -21,6 +21,7 @@ type Unidades interface {
 	Ativa(n int) bool
 	Iniciar(n int) error
 	Parar(n int) error
+	Habilitar(n int) error
 }
 
 // Leitura é o que a página de uma conta mostra.
@@ -45,6 +46,8 @@ type ultimaLeitura struct {
 type Navegador interface {
 	Ler(n int) (Leitura, error)
 	Executar(n int, js string) error
+	Recarregar(n int) error
+	Posicionar(n int, r Retangulo) error
 }
 
 type Deps struct {
@@ -79,6 +82,32 @@ func Run(args []string, d Deps, out io.Writer) int {
 		return ensure(d, store, out)
 	case "status":
 		return status(d, store, out)
+	case "eval":
+		if len(args) != 3 {
+			fmt.Fprintln(out, "uso: pokeidle eval N 'js'")
+			return 2
+		}
+		n, ok := numeroConta(args[:2], d, out)
+		if !ok {
+			return 2
+		}
+		// Diagnóstico: com um navegador que devolve valor (o Chromium), mostra o resultado.
+		if av, ok := d.Navegador.(interface {
+			Avaliar(n int, js string) (json.RawMessage, error)
+		}); ok {
+			v, err := av.Avaliar(n, args[2])
+			if err != nil {
+				fmt.Fprintf(out, "conta %d: %v\n", n, err)
+				return 1
+			}
+			fmt.Fprintln(out, string(v))
+			return 0
+		}
+		if err := d.Navegador.Executar(n, args[2]); err != nil {
+			fmt.Fprintf(out, "conta %d: %v\n", n, err)
+			return 1
+		}
+		return 0
 	case "watch":
 		if len(args) > 1 && args[1] == "--once" {
 			return vigiar(d, store, out)
@@ -264,6 +293,8 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 			}
 		}
 	}
+	// Janela reaberta (ou arrastada) volta ao lugar do layout, como os painéis fixos do Deck.
+	posicionar(d, lerLayout(d))
 	return 0
 }
 

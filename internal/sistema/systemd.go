@@ -23,8 +23,16 @@ func (Systemd) Ativa(n int) bool {
 	return estado == "active" || estado == "activating"
 }
 
-func (Systemd) Iniciar(n int) error { return systemctl("start", unit(n)) }
-func (Systemd) Parar(n int) error   { return systemctl("stop", unit(n)) }
+// Iniciar é sempre um pedido (⏻, login, resume, meia-noite): zera o limite de aberturas da unit, que existe para
+// segurar o navegador que cai em laço sozinho, não para recusar o operador.
+func (Systemd) Iniciar(n int) error {
+	_ = systemctl("reset-failed", unit(n))
+	return systemctl("start", unit(n))
+}
+func (Systemd) Parar(n int) error { return systemctl("stop", unit(n)) }
+func (Systemd) Habilitar(n int) error {
+	return systemctl("enable", unit(n))
+}
 
 func systemctl(args ...string) error {
 	saida, err := exec.Command("sudo", append([]string{"-n", "systemctl"}, args...)...).CombinedOutput()

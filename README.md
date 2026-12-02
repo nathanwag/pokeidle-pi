@@ -4,15 +4,17 @@ As contas do pokeidle.io rodando 24 h no servidor de casa, com a recompra do [Po
 
 ## Como funciona
 
-- **Tela virtual** (`pokeidle-tela`): um monitor de 1920×1080 que só existe na memória do servidor, com o openbox (`pokeidle-janelas`). Não tem porta de rede: o VNC é um socket Unix (`/run/pokeidle/vnc.sock`), alcançado só pelo túnel SSH.
-- **Uma unit por conta** (`pokeidle@N`): abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, na grade 2×2 (conta 1 em cima à esquerda, 2 em cima à direita, 3 e 4 embaixo), com zoom 0,8 e as extensões:
-  - `deck`: a recompra (`recompra.js`) e os limites de quadros (15 fps) e de sprites (660 ms) copiados do PokeIdle Deck (MIT; commit em `extensao/deck/ORIGEM`);
+- **Tela virtual** (`pokeidle-tela`): um monitor de 1920×1080 que só existe na memória do servidor, com o openbox (`pokeidle-janelas`, janelas sem moldura). Não tem porta de rede: o VNC é um socket Unix (`/run/pokeidle/vnc.sock`), alcançado só pelo túnel SSH.
+- **Barra de cima** (`pokeidle-barra`, a janela de `http://127.0.0.1:3010/barra.html`), como a do Deck: ⏻ de cada conta (liga = habilita e abre; desliga = pausa e fecha), layout **Grade**/**Colunas**/**Ampliar 1–4** (na ampliada as outras seguem caçando fora da vista) e **⚡ ULTRA** de todas as contas abertas.
+- **Uma unit por conta** (`pokeidle@N`): abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, na grade abaixo da barra, com zoom de 80% e as extensões:
+  - `deck`: o cabeçalho da conta (`deck-ui.js`: estado, há quanto tempo está aberta, ⏻ desligar, ⟳ recarregar, 🛒 a janela de recompra do Deck, ⚡ ULTRA), a recompra (`recompra.js`) e os limites de quadros (15 fps) e de sprites (660 ms) copiados do PokeIdle Deck (MIT; commit em `extensao/deck/ORIGEM`);
   - `hunt`: o /hunt for PokeIdle, copiado do Deck do PC no deploy.
-- **Vigia** (`pokeidle-vigia`): a cada minuto lê a página de cada conta aberta (pela porta de depuração do Chromium, só em 127.0.0.1) e:
+- **Painel** (`pokeidle-painel`, `pokeidle serve` em 127.0.0.1:3010): a API da barra, a ponte com os cabeçalhos dentro do jogo (um binding do CDP por conta, sem rede) e o vigia, que a cada minuto lê a página de cada conta aberta (pela porta de depuração do Chromium, só em 127.0.0.1) e:
   - "Conta aberta em outro lugar" → põe a conta **em espera** e fecha o navegador (não disputa a sessão com o PC);
   - tela de login em duas leituras seguidas → **em espera** ("o jogo pediu login");
   - manda `recompra-N.json` ao `recompra.js` quando a página carrega ou quando você muda o arquivo;
-  - religa o ULTRA pelo interruptor do próprio jogo se a conta entrou sem ele (uma vez por carregamento: se você sair do ULTRA para trocar a hunt, ele não te puxa de volta).
+  - religa o ULTRA pelo interruptor do próprio jogo se a conta entrou sem ele (uma vez por carregamento: se você sair do ULTRA para trocar a hunt, ele não te puxa de volta);
+  - devolve ao lugar do layout a janela que foi reaberta ou arrastada.
 - **Meia-noite** (`pokeidle-ensure.timer`): abre as contas habilitadas que estão fechadas, menos as pausadas e as em espera. Rodar duas vezes dá no mesmo; conta aberta não é tocada.
 
 Conta "habilitada" é a que tem a unit habilitada (`sudo systemctl enable pokeidle@N`): ela também sobe sozinha quando o servidor liga.
@@ -28,7 +30,8 @@ O executável é `~/apps/pokeidle/pokeidle` e usa `DATA_DIR=~/data/pokeidle`. Pa
 
 | Quero… | Comando |
 |---|---|
-| Ver como estão as contas | `pokeidle status` |
+| Ver como estão as contas | `pokeidle status` (ou a barra de cima) |
+| Rodar JS na página de uma conta (diagnóstico) | `pokeidle eval N 'js'` |
 | Jogar uma conta no PC | `pokeidle pause N` (fecha o navegador dela no servidor) |
 | Devolver a conta para o servidor / tirar da espera | `pokeidle resume N` |
 | Entrar numa conta pela tela remota | `pokeidle login N` e entrar na janela dela |
@@ -36,12 +39,12 @@ O executável é `~/apps/pokeidle/pokeidle` e usa `DATA_DIR=~/data/pokeidle`. Pa
 | Desligar uma conta de vez | `sudo systemctl disable --now pokeidle@N` |
 | Desligar o acionamento da meia-noite | `sudo systemctl disable --now pokeidle-ensure.timer` |
 | Testar o acionamento da meia-noite agora | `sudo systemctl start pokeidle-ensure` e `journalctl -u pokeidle-ensure -n 20` |
-| Logs | `journalctl -u pokeidle-vigia -n 50` / `journalctl -u pokeidle@N -n 50` |
+| Logs | `journalctl -u pokeidle-painel -n 50` / `journalctl -u pokeidle@N -n 50` |
 | Parar tudo | `sudo systemctl stop pokeidle-tela` (leva junto as contas) |
 
 ## Recompra
 
-Uma configuração por conta em `~/data/pokeidle/recompra-N.json`, no formato do `Restock` do `deck.json` do Deck; sem o arquivo, a conta não compra nada. Mudou o arquivo, o vigia manda a nova em até 1 minuto. O registro das compras aparece no `pokeidle status`.
+O jeito normal é o 🛒 no cabeçalho da conta: a janela do Deck (estoque, ouro, limites, liga/desliga e o ▸ Registro), que vale na hora, sem salvar. Ela grava `~/data/pokeidle/recompra-N.json`, no formato do `Restock` do `deck.json` do Deck; editar o arquivo à mão também vale (o vigia manda a nova em até 1 minuto). Sem o arquivo, a conta não compra nada. O registro das compras também aparece no `pokeidle status`.
 
 ```json
 {

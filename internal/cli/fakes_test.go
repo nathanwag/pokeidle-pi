@@ -36,20 +36,34 @@ func (u *unidades) Parar(n int) error {
 	u.ativas[n] = false
 	return nil
 }
+func (u *unidades) Habilitar(n int) error {
+	u.habilitadas[n] = true
+	return nil
+}
 
-// navegador finge as páginas do jogo: o que cada conta mostra e os scripts mandados a ela.
+// navegador finge as páginas do jogo: o que cada conta mostra, os scripts mandados a ela e onde fica a janela.
 type navegador struct {
-	leituras   map[int]cli.Leitura
-	executados map[int][]string
+	leituras     map[int]cli.Leitura
+	executados   map[int][]string
+	janelas      map[int]cli.Retangulo
+	recarregadas []int
 }
 
 func novoNavegador() *navegador {
-	return &navegador{leituras: map[int]cli.Leitura{}, executados: map[int][]string{}}
+	return &navegador{leituras: map[int]cli.Leitura{}, executados: map[int][]string{}, janelas: map[int]cli.Retangulo{}}
 }
 
 func (b *navegador) Ler(n int) (cli.Leitura, error) { return b.leituras[n], nil }
 func (b *navegador) Executar(n int, js string) error {
 	b.executados[n] = append(b.executados[n], js)
+	return nil
+}
+func (b *navegador) Recarregar(n int) error {
+	b.recarregadas = append(b.recarregadas, n)
+	return nil
+}
+func (b *navegador) Posicionar(n int, r cli.Retangulo) error {
+	b.janelas[n] = r
 	return nil
 }
 
