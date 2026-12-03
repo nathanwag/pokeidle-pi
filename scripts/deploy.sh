@@ -13,9 +13,10 @@ scp -q bin/arm64/pokeidle server:~/apps/pokeidle/pokeidle.new
 scp -q deploy/* servidor:~/apps/pokeidle/deploy/
 scp -q deploy/chromium-conta servidor:~/apps/pokeidle/chromium-conta
 scp -q -r extensao/deck servidor:~/apps/pokeidle/extensoes/
-# O /hunt vem da cópia instalada no PokeIdle Deck do PC (extensão da Chrome Web Store, fora deste repositório).
-hunt=$(ls -d "$LOCALAPPDATA"/PokeIdleMulti/extensions/mhnplloljgchpfpcpbhmcokmnefodjnh_* 2>/dev/null | sort -V | tail -1)
-if [ -n "$hunt" ]; then
+# O /hunt (extensão da Chrome Web Store, fora deste repositório) fica junto do atalho do PC, copiado do PokeIdle Deck
+# antes de ele ser desinstalado. Sem a pasta, o servidor segue com a cópia que já tem.
+hunt="$LOCALAPPDATA/Programs/PokeIdleServer/extensoes/hunt"
+if [ -f "$hunt/manifest.json" ]; then
   ssh servidor "rm -rf ~/apps/pokeidle/extensoes/hunt"
   scp -q -r "$hunt" servidor:~/apps/pokeidle/extensoes/hunt
 fi
