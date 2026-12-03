@@ -22,7 +22,7 @@ Conta "habilitada" é a que tem a unit habilitada (`sudo systemctl enable pokeid
 
 ## Do PC
 
-- **Abrir a tela:** atalho **PokeIdle Server** na área de trabalho (precisa do servidor acessível por SSH). O visualizador abre maximizado e a tela do servidor fica do tamanho exato dele, sem barras de rolagem; F8 abre o menu (tela cheia, etc.). Fechar a janela fecha só o túnel; o jogo continua no servidor.
+- **Abrir a tela:** atalho **PokeIdle Server** na área de trabalho (precisa do servidor acessível por SSH; o túnel roda num console invisível, sem janela de terminal). O visualizador abre maximizado e a tela do servidor fica do tamanho exato dele, sem barras de rolagem; F8 abre o menu (tela cheia, etc.). Fechar a janela fecha só o túnel; o jogo continua no servidor.
 - Instalar o atalho num PC novo: `vncviewer64.exe` do [TigerVNC](https://sourceforge.net/projects/tigervnc/files/stable/) em `%LOCALAPPDATA%\Programs\PokeIdleServer` e `powershell -ExecutionPolicy Bypass -File windows\instalar-atalho.ps1`.
 
 ## Comandos (no servidor: `ssh servidor`, depois `pokeidle …`)
