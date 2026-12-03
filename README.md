@@ -1,6 +1,6 @@
 # PokeIdle Server
 
-As contas do pokeidle.io rodando 24 h no servidor de casa, com a recompra do [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti), enquanto o PC fica desligado. Cada conta é um Chromium com perfil próprio, numa tela virtual (TigerVNC) que você abre do PC quando quiser.
+O [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti) no servidor de casa: as 4 contas do pokeidle.io caçando 24 h no ULTRA, com recompra, fila de PvP e voto, enquanto o PC fica desligado. Cada conta é um Chromium com perfil próprio, num quadro da tela virtual (TigerVNC) que você abre do PC pelo atalho **PokeIdle Server** quando quiser.
 
 ## Como funciona
 
