@@ -1,71 +1,152 @@
 # PokeIdle Server
 
-O [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti) no servidor de casa: as 4 contas do pokeidle.io caçando 24 h no ULTRA, com recompra, fila de PvP e voto, enquanto o PC fica desligado. Cada conta é um Chromium com perfil próprio, num quadro da tela virtual (TigerVNC) que você abre do PC pelo atalho **PokeIdle Server** quando quiser.
+As 4 contas do [pokeidle.io](https://pokeidle.io) caçando 24 h num servidor de casa, com a cara e as funções do [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti): recompra, fila de PvP, voto e ULTRA. O PC pode ficar desligado; quando quiser ver ou mexer, um atalho abre a tela do servidor, e fechar não interrompe nada.
 
-## Como funciona
+![As 4 contas no deck do servidor, caçando no ULTRA](docs/deck.png)
 
-- **Tela virtual** (`pokeidle-tela`): um monitor de 1920×1080 que só existe na memória do servidor, com o openbox (`pokeidle-janelas`, janelas sem moldura). Não tem porta de rede: o VNC é um socket Unix (`/run/pokeidle/vnc.sock`), alcançado só pelo túnel SSH.
-- **Fundo do deck** (`pokeidle-deck`, a janela de `http://127.0.0.1:3010/deck.html`, maximizada, sem moldura e sempre atrás), como o PokeIdle Multi: uma faixa em cima com o layout **Grade**/**Colunas**/**Ampliar 1–4** (na ampliada as outras seguem caçando fora da vista) e **⚡ ULTRA** de todas as contas abertas, e os 4 quadros já encaixados. A conta ligada cobre o quadro dela com a janela do jogo; a desligada, fechada ou em espera mostra o motivo e o **⏻ Iniciar** (abre esperando você entrar, se o jogo pedir login). A tela do servidor segue o tamanho da janela do visualizador (redimensionamento remoto): o fundo informa o tamanho novo e os quadros se reorganizam.
-- **Uma unit por conta** (`pokeidle@N`): abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, no quadro dela, com zoom de 80% e as extensões (o cabeçalho informa ao jogo a altura sem ele, e o jogo se escala para caber, sem barra de rolagem):
-  - `deck`: o cabeçalho da conta (`deck-ui.js`: estado, há quanto tempo está aberta, ⏻ desligar, ⟳ recarregar, 🛒 a janela de recompra do Deck, ⚔ fila de PvP — botão direito: tela e velocidade das partidas —, 🗳 voto no IdleHub, que aparece laranja quando liberado e abre a página de voto numa janela com ✕, e ⚡ ULTRA), a recompra (`recompra.js`), a fila de PvP (`pvp.js`) e os limites de quadros e de sprites copiados do PokeIdle Deck: 15 fps e sprites a 660 ms sem ninguém olhando (os do Deck do PC); 30 fps e 330 ms enquanto o visualizador está conectado, para navegar no jogo. O painel percebe o visualizador pelo socket do VNC (`/proc/net/unix`) em até 3 s (MIT; commit em `extensao/deck/ORIGEM`). O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas abertas;
-  - `hunt`: o /hunt for PokeIdle (v1.0.23), guardado em `extensao/hunt` (copiado do PokeIdle Deck antes de desinstalá-lo, em 02/12/2026). É de terceiros e não tem licença publicada: o repositório fica privado (ver `extensao/hunt/ORIGEM`).
-- **Painel** (`pokeidle-painel`, `pokeidle serve` em 127.0.0.1:3010): a API do fundo do deck, a ponte com os cabeçalhos dentro do jogo (um binding do CDP por conta, sem rede) e o vigia, que a cada minuto lê a página de cada conta aberta (pela porta de depuração do Chromium, só em 127.0.0.1) e:
-  - "Conta aberta em outro lugar" → põe a conta **em espera** e fecha o navegador (não disputa a sessão com o PC);
-  - tela de login em duas leituras seguidas → **em espera** ("o jogo pediu login");
-  - manda `recompra-N.json` ao `recompra.js` e `pvp-N.json` ao `pvp.js` quando a página carrega ou quando o arquivo muda;
-  - jogo preso na abertura (nem jogo, nem login): recarrega em ~1 min e depois espera 2, 3… até 5 min entre as tentativas, como o Deck;
-  - religa o ULTRA pelo interruptor do próprio jogo se a conta entrou sem ele (uma vez por carregamento: se você sair do ULTRA para trocar a hunt, ele não te puxa de volta);
-  - devolve ao lugar do layout a janela que foi reaberta ou arrastada.
-- **Meia-noite** (`pokeidle-ensure.timer`): abre as contas habilitadas que estão fechadas, menos as pausadas e as em espera. Rodar duas vezes dá no mesmo; conta aberta não é tocada.
+## O que faz
 
-Conta "habilitada" é a que tem a unit habilitada (`sudo systemctl enable pokeidle@N`): ela também sobe sozinha quando o servidor liga.
+- **Caça sem o PC:** cada conta é um Chromium com perfil próprio no servidor, num dos 4 quadros da tela, no ULTRA do jogo.
+- **Recompra do Deck:** repõe pokébolas, revives e poções no Market do NPC quando ficam abaixo do limite, sem deixar o ouro passar do mínimo.
+- **Fila de PvP e voto no IdleHub**, com os mesmos scripts do Deck.
+- **Se cuida sozinho:** conta derrubada ("aberta em outro lugar") ou deslogada fica parada em vez de brigar pela sessão; jogo que não abre é recarregado; à meia-noite, as contas ligadas que fecharam abrem de novo.
+- **Leve:** com a tela fechada, as 4 contas somam cerca de +0,1 W no servidor.
 
-## Do PC
+## Primeira vez
 
-- **Abrir a tela:** atalho **PokeIdle Server** na área de trabalho (precisa do servidor acessível por SSH; o túnel roda num console invisível, sem janela de terminal). O visualizador abre maximizado, com a qualidade de imagem fixa no máximo (só pesa com a tela aberta), e a tela do servidor fica do tamanho exato dele, sem barras de rolagem; F8 abre o menu (tela cheia, etc.). Fechar a janela fecha só o túnel; o jogo continua no servidor.
-- **PC novo:** `ssh` até o servidor funcionando (skill `homelab`, "PC novo"), clone deste repositório e `powershell -ExecutionPolicy Bypass -File windows\instalar-atalho.ps1`. O script baixa o TigerVNC Viewer 1.16.2 se faltar (só aceita o arquivo com o SHA-256 e a assinatura conferidos) e cria o atalho. Para o deploy, o Go no PC (`C:\Program Files\Go`).
+Precisa do servidor do homelab com `ssh` funcionando (skill `homelab`) e do [Go](https://go.dev/dl/) no PC.
 
-## Comandos (no servidor: `ssh servidor`, depois `pokeidle …`)
+**No servidor** (pelo Git Bash no PC: instala TigerVNC, openbox, Chromium e as units; pode rodar de novo a qualquer hora):
 
-O executável é `~/apps/pokeidle/pokeidle` e usa `DATA_DIR=~/data/pokeidle`. Para encurtar: `alias pokeidle='DATA_DIR=~/data/pokeidle ~/apps/pokeidle/pokeidle'`.
+```bash
+git clone https://github.com/nathanwag/pokeidle-server.git
+cd pokeidle-server
+sh scripts/deploy.sh
+```
 
-| Quero… | Comando |
+**No PC** (baixa o TigerVNC Viewer conferido e cria o atalho **PokeIdle Server** na área de trabalho):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\instalar-atalho.ps1
+```
+
+Abra o atalho, clique em **Iniciar** no quadro de cada conta e entre com e-mail e senha na janela dela. O login fica salvo no perfil da conta no servidor.
+
+## No dia a dia
+
+**Abrir a tela:** o atalho **PokeIdle Server** abre o visualizador maximizado, e a tela do servidor fica do tamanho exato dele, em qualquer monitor (F8 → tela cheia também serve). Enquanto ele está aberto, o jogo roda a 30 quadros por segundo e a imagem vai na qualidade máxima; ao fechar, volta a 15 em até 3 segundos. Fechar a janela não para a caça.
+
+**Faixa de cima:**
+
+| | |
 |---|---|
-| Ver como estão as contas | `pokeidle status` (ou a tela do deck) |
-| Rodar JS na página de uma conta (diagnóstico) | `pokeidle eval N 'js'` |
-| Jogar uma conta no PC | `pokeidle pause N` (fecha o navegador dela no servidor) |
-| Devolver a conta para o servidor / tirar da espera | `pokeidle resume N` |
-| Entrar numa conta pela tela remota | `pokeidle login N` e entrar na janela dela |
-| Habilitar uma conta nova | `sudo systemctl enable pokeidle@N` e `pokeidle login N` |
-| Desligar uma conta de vez | `sudo systemctl disable --now pokeidle@N` |
-| Desligar o acionamento da meia-noite | `sudo systemctl disable --now pokeidle-ensure.timer` |
-| Testar o acionamento da meia-noite agora | `sudo systemctl start pokeidle-ensure` e `journalctl -u pokeidle-ensure -n 20` |
-| Logs | `journalctl -u pokeidle-painel -n 50` / `journalctl -u pokeidle@N -n 50` |
-| Parar tudo | `sudo systemctl stop pokeidle-tela` (leva junto as contas) |
+| **Grade** / **Colunas** | Os 4 quadros em 2×2 ou lado a lado |
+| **Ampliar 1–4** | Uma conta na tela inteira; as outras seguem caçando fora da vista (duplo clique no cabeçalho da conta faz o mesmo) |
+| **⚡ ULTRA** | Liga ou desliga o ULTRA em todas as contas abertas |
+
+**Cabeçalho de cada conta:**
+
+| | |
+|---|---|
+| ● | Verde caçando, amarelo carregando ou no login, vermelho em espera |
+| ⏻ | Desliga a conta: o navegador fecha e o quadro fica com **Iniciar** |
+| ⟳ | Recarrega a página |
+| 🛒 | Janela de recompra (verde quando ligada) |
+| ⚔ | Fila de PvP; botão direito escolhe a tela e a velocidade das partidas |
+| 🗳 | Voto no IdleHub: aparece laranja quando libera e abre a página de voto |
+| ⚡ | ULTRA desta conta |
+
+**Jogar uma conta no PC:** desligue no ⏻ antes. A mesma conta aberta em dois lugares derruba uma delas: a do servidor entra em espera e não reabre sozinha até você clicar em **Iniciar**.
 
 ## Recompra
 
-O jeito normal é o 🛒 no cabeçalho da conta: a janela do Deck (estoque, ouro, limites, liga/desliga e o ▸ Registro), que vale na hora, sem salvar. Ela grava `~/data/pokeidle/recompra-N.json`, no formato do `Restock` do `deck.json` do Deck; editar o arquivo à mão também vale (o vigia manda a nova em até 1 minuto). Sem o arquivo, a conta não compra nada. O registro das compras também aparece no `pokeidle status`.
+![Janela de recompra](docs/recompra.png)
 
-```json
-{
-  "on": true,
-  "balls":   { "on": true, "id": 4, "buy": 50, "below": 20 },
-  "revives": { "on": true, "id": 0, "buy": 5,  "below": 2 },
-  "potions": { "on": true, "id": 0, "buy": 20, "below": 10 },
-  "potionFirst": true,
-  "goldFloor": 10000
-}
+A mesma janela do Deck, no 🛒 de cada conta, e vale na hora, sem salvar. Quando um item fica abaixo de "quando tiver menos de", compra o lote de "Comprar" uma vez e só volta a comprar quando cair de novo; sem ouro para o lote, espera juntar. Se o ouro não der para tudo: poções, depois revives, depois a pokébola. O **▸ Registro** mostra cada compra. As regras completas estão no README do Deck, seção "Recompra".
+
+A configuração fica em `~/data/pokeidle/recompra-N.json` no servidor, no formato do `Restock` do `deck.json`; editar o arquivo à mão também vale. Sem o arquivo, a conta não compra nada.
+
+## Sozinho no servidor
+
+A cada minuto o vigia lê a página de cada conta aberta e:
+
+- **"Conta aberta em outro lugar"** → põe a conta em espera e fecha o navegador, para não brigar com a sessão do PC;
+- **tela de login** em duas leituras seguidas → em espera ("o jogo pediu login"), sem tentar de novo em laço;
+- **jogo preso na abertura** → recarrega em ~1 min e depois espera 2, 3… até 5 min entre as tentativas, como o Deck;
+- **conta que entrou sem ULTRA** → liga pelo interruptor do próprio jogo, uma vez por carregamento (se você sair do ULTRA para trocar a hunt, ele não te puxa de volta);
+- **recompra e PvP** → manda a configuração quando a página carrega ou quando ela muda;
+- **janela fora do lugar** → devolve ao quadro dela.
+
+À **meia-noite** (`pokeidle-ensure.timer`), abre as contas ligadas que fecharam. Contas em espera ou desligadas ficam como estão, conta aberta não é tocada, e rodar duas vezes dá no mesmo. Quando o servidor liga, as contas ligadas sobem sozinhas.
+
+## Consumo
+
+Medido em 02/12/2026 com `scripts/measure.sh` (potência pelos sensores internos do PMIC; na tomada, uns 15–25% a mais):
+
+| | Sem o jogo | 4 contas, tela fechada | 4 contas, tela aberta |
+|---|---|---|---|
+| Potência interna | 2,49 W | 2,60 W | 2,87 W |
+| Temperatura média | 56,0 °C | 57,2 °C | 57,4 °C |
+| RAM usada | 401 MiB | 2,2 GiB | 2,3 GiB |
+| Throttling | não | não | não |
+
+Com a tela fechada, as contas somam uns R$ 0,08 por mês ligadas 24 h, a R$ 1,00/kWh. Abaixo de 15 quadros por segundo não economiza nada: no ULTRA quase não há desenho, e o gasto vem do navegador conversando com o servidor.
+
+## Comandos
+
+No servidor (`ssh servidor`), com `alias pokeidle='DATA_DIR=~/data/pokeidle ~/apps/pokeidle/pokeidle'`:
+
+| Comando | O que faz |
+|---|---|
+| `pokeidle status` | Estado de cada conta, ouro e o registro da recompra |
+| `pokeidle pause N` / `resume N` | Desliga a conta N / tira da pausa ou da espera e abre |
+| `pokeidle login N` | Abre a conta N esperando você entrar pela tela |
+| `pokeidle ensure` | O que a meia-noite faz, na hora |
+| `pokeidle ritmo` | 30 quadros/s com o visualizador conectado, 15 sem ele |
+| `pokeidle eval N 'js'` | Roda JavaScript na página da conta N (diagnóstico) |
+| `sudo systemctl disable --now pokeidle-ensure.timer` | Desliga o acionamento da meia-noite |
+| `sudo systemctl stop pokeidle-tela` | Para tudo (as contas vão junto) |
+| `journalctl -u pokeidle-painel -n 50` | Log do vigia e do painel |
+
+No PC: `sh scripts/deploy.sh` (testa, compila, envia e instala no servidor) e `go test ./...`.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+  PC["PC · atalho PokeIdle Server<br/>TigerVNC Viewer"] -- "túnel SSH" --> VNC["Xvnc :1<br/>socket /run/pokeidle/vnc.sock"]
+  subgraph Servidor
+    VNC --- Deck["pokeidle-deck<br/>fundo com faixa e quadros"]
+    VNC --- Contas["pokeidle@1…4<br/>Chromium + extensões deck e hunt"]
+    Painel["pokeidle-painel<br/>pokeidle serve · 127.0.0.1:3010"] -- "API" --> Deck
+    Painel -- "CDP: vigia e botões do cabeçalho" --> Contas
+    Timer["pokeidle-ensure.timer<br/>meia-noite"] --> Contas
+  end
+  Contas -- "internet de casa" --> Jogo["pokeidle.io"]
 ```
 
-`buy` é o lote comprado quando o estoque fica abaixo de `below`; nunca deixa o ouro abaixo de `goldFloor`. Bolas: 1 Poke, 2 Great, 3 Super, 4 Ultra. Poção `id` 0 é a de melhor custo-benefício. Regras completas no README do Deck, seção "Recompra".
+- **Tela:** o Xvnc não abre porta de rede; o VNC é um socket Unix do usuário `usuario`, alcançado só pelo túnel SSH. O openbox deixa o jogo e o fundo sem moldura, e o fundo maximizado e sempre atrás.
+- **Contas:** `deploy/chromium-conta` abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, em português, com zoom de 80%, as flags que mantêm o jogo no ritmo com a janela tapada e a porta de depuração em 127.0.0.1.
+- **Extensão `deck`:** o cabeçalho (`deck-ui.js`) e, copiados do Deck, a recompra (`recompra.js`), a fila de PvP (`pvp.js`) e os limites de quadros e sprites (`limites.js`). O cabeçalho avisa ao jogo a altura sem ele, e o jogo se escala para caber sem barra de rolagem. Os botões falam com o painel por um binding do CDP, sem rede.
+- **Painel:** `pokeidle serve` junta a API do fundo do deck, a ponte com os cabeçalhos, o vigia de 1 minuto e o ritmo pelo visualizador (lido em `/proc/net/unix` a cada 3 s).
+- **Estado:** em `~/data/pokeidle`: um JSON por conta (pausa, espera, o que já foi enviado), a última leitura de cada página, `recompra-N.json`, `pvp-N.json`, o layout e o tamanho da tela.
+
+O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas abertas (`sudo systemctl restart pokeidle@N`); a caça continua no servidor enquanto isso.
 
 ## Cuidados
 
-- **Uma conta em um lugar só.** Antes de abrir no PC (Deck ou navegador) uma conta que roda no servidor, `pokeidle pause N`; senão o servidor entra em espera sozinha e não reabre até `pokeidle resume N`.
-- **Termos do jogo (seção 5):** automação é permitida; no máximo 4 contas por pessoa e 4 conectadas ao mesmo tempo por rede (o servidor e o PC estão na mesma). VPN, VPS e proxy são proibidos: o servidor sai pela internet de casa e não usa VPN nem proxy; mantenha assim.
+- **Termos do jogo (seção 5):** automação é permitida; no máximo 4 contas por pessoa e 4 conectadas ao mesmo tempo por rede (o servidor e o PC estão na mesma). VPN, VPS e proxy são proibidos: o servidor sai pela internet de casa e não usa VPN nem proxy. Mantenha assim.
 - O perfil `~/data/pokeidle/perfil-N` guarda o login da conta: não copie nem compartilhe.
+- **Recompra gasta ouro de verdade:** comece com lotes pequenos e acompanhe o ▸ Registro.
 
 ## Desenvolvimento
 
-Go, sem CGO, compilado no PC. `go test ./...` testa a CLI de ponta a ponta com o systemd e o navegador falsos (`internal/cli/*_test.go`). `sh scripts/deploy.sh` testa, compila para arm64, envia e roda `deploy/install.sh` no servidor (idempotente). `scripts/measure.sh` mede temperatura, potência interna (PMIC) e RAM.
+Go 1.27, sem CGO, compilado no PC para `linux/arm64`. A CLI (`internal/cli`) é testada de ponta a ponta com o systemd e o navegador falsos (`go test ./...`): acionamento repetido, espera por sessão tomada ou login, pausa, recompra, PvP, ULTRA, recarga, layout e ritmo. Os adaptadores reais ficam em `internal/sistema` (systemd, CDP e o socket do VNC); a página do fundo do deck, em `internal/ui`.
+
+## Créditos
+
+- [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti), de Artur Bruno (MIT): a recompra, a fila de PvP, os limites de quadros, a consulta do voto e o visual que este projeto copia (`extensao/deck/LICENSE-PokeIdleDeck`, commit de origem em `extensao/deck/ORIGEM`).
+- /hunt for PokeIdle 1.0.23 (Chrome Web Store), em `extensao/hunt`: extensão de terceiros sem licença publicada, guardada como cópia pessoal. Por isso este repositório é privado.
+- [TigerVNC](https://tigervnc.org), [openbox](http://openbox.org), Chromium e a fonte [Inter](https://rsms.me/inter/).
+
+PokeIdle Server é um projeto pessoal, sem vínculo com o pokeidle.io.
