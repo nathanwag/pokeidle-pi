@@ -32,7 +32,9 @@ try:
 except (OSError, ValueError):
     prefs = {}
 prefs.setdefault("partition", {}).setdefault("default_zoom_level", {})["x"] = -1.2239010857415449
-prefs.setdefault("intl", {})["accept_languages"] = "pt-BR,pt"
+# O jogo segue o navigator.language, que sai destes dois (o Chromium regrava o accept_languages a partir do
+# selected_languages: só um deles não basta num perfil que já abriu em inglês).
+prefs.setdefault("intl", {}).update(accept_languages="pt-BR,pt", selected_languages="pt-BR,pt")
 prefs.setdefault("translate", {})["enabled"] = False
 json.dump(prefs, open(p, "w"))
 PY

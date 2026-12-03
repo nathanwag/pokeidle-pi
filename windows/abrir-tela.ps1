@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 $pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
 $porta = 5911
 
-$tunel = Start-Process ssh -WindowStyle Hidden -PassThru -ArgumentList @(
+# -NoNewWindow: o ssh usa o console invisível deste script (o atalho roda com conhost --headless), sem abrir terminal.
+$tunel = Start-Process ssh -NoNewWindow -PassThru -ArgumentList @(
     '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30',
     '-L', "${porta}:/run/pokeidle/vnc.sock", 'servidor')
 try {
