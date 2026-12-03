@@ -24,7 +24,8 @@ func main() {
 		dir = filepath.Join(casa, "data", "pokeidle")
 	}
 	chromium := sistema.Chromium{PortaBase: 9220}
-	d := cli.Deps{Dir: dir, Contas: 4, Unidades: sistema.Systemd{}, Navegador: chromium, Agora: time.Now}
+	d := cli.Deps{Dir: dir, Contas: 4, Unidades: sistema.Systemd{}, Navegador: chromium, Agora: time.Now,
+		Visualizador: sistema.VisualizadorConectado}
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		serve(d, chromium)
 		return
@@ -32,7 +33,7 @@ func main() {
 	os.Exit(cli.Run(os.Args[1:], d, os.Stdout))
 }
 
-// serve é o pokeidle-painel.service: o vigia a cada minuto, a API e a barra em 127.0.0.1:3010, e a ponte com os
+// serve é o pokeidle-painel.service: o vigia a cada minuto, a API e o fundo do deck em 127.0.0.1:3010, o ritmo pelo visualizador e a ponte com os
 // cabeçalhos dentro do jogo de cada conta.
 func serve(d cli.Deps, chromium sistema.Chromium) {
 	painel := cli.Painel(d)
@@ -50,6 +51,19 @@ func serve(d cli.Deps, chromium sistema.Chromium) {
 	for n := 1; n <= d.Contas; n++ {
 		go chromium.Ponte(ctx, n, atender)
 	}
+	// O visualizador conectou ou saiu: o ritmo das contas muda na hora (o vigia confere de novo a cada minuto).
+	go func() {
+		vendo := sistema.VisualizadorConectado()
+		for {
+			time.Sleep(3 * time.Second)
+			if agora := sistema.VisualizadorConectado(); agora != vendo {
+				vendo = agora
+				var out bytes.Buffer
+				cli.Run([]string{"ritmo"}, d, &out)
+				_, _ = io.Copy(os.Stdout, &out)
+			}
+		}
+	}()
 	go func() {
 		for {
 			var out bytes.Buffer

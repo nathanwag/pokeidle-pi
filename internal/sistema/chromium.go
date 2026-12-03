@@ -29,6 +29,7 @@ const sonda = `(() => {
     : vis('#app') ? 'normal' : 'fora';
   return { tomada: vis('#sessao-tomada'), login: vis('#portal') && vis('#login'), noJogo: vis('#app'),
     recompraConfigurada: !!(r && r.configured), ultra, recompra: r,
+    fps: +window.__deckFps || 0,
     pvpLigado: (() => { try { return !!window.__deckPvp?.status().on; } catch { return false; } })() };
 })()`
 

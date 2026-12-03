@@ -33,6 +33,8 @@ type Leitura struct {
 	RecompraConfigurada bool `json:"recompraConfigurada"`
 	// Ultra é o estado do ULTRA do jogo: ligado, escolhido (liga ao entrar), normal ou fora (sem jogo na tela).
 	Ultra string `json:"ultra"`
+	// Fps é o limite de quadros da página agora (window.__deckFps do limites.js).
+	Fps float64 `json:"fps"`
 	// PvpLigado: a fila de PvP do pvp.js está ligada nesta página (status().on).
 	PvpLigado bool `json:"pvpLigado"`
 	// Recompra é o summary() do recompra.js (estoque, ouro, registro), guardado para o status.
@@ -58,6 +60,8 @@ type Deps struct {
 	Unidades  Unidades
 	Navegador Navegador
 	Agora     func() time.Time
+	// Visualizador diz se há alguém olhando a tela (o TigerVNC do PC); nil: não sabe, e o ritmo não muda.
+	Visualizador func() bool
 }
 
 const uso = `uso: pokeidle <comando>
@@ -66,6 +70,7 @@ const uso = `uso: pokeidle <comando>
   resume N        tira a pausa e a espera da conta N e abre de novo
   login N         abre a conta N para entrar à mão pela tela remota
   watch [--once]  vigia as contas abertas (a cada minuto; --once: uma passada)
+  ritmo           30 quadros/s com o visualizador conectado, 15 sem ele
 `
 
 const (
@@ -84,6 +89,8 @@ func Run(args []string, d Deps, out io.Writer) int {
 		return ensure(d, store, out)
 	case "status":
 		return status(d, store, out)
+	case "ritmo":
+		return ritmo(d, out)
 	case "eval":
 		if len(args) != 3 {
 			fmt.Fprintln(out, "uso: pokeidle eval N 'js'")
@@ -254,6 +261,7 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 			esperar(d, store, n, motivoTomada, out)
 			continue
 		}
+		ajustarRitmo(d, n, l, out)
 		e, err := store.Load(n)
 		if err != nil {
 			fmt.Fprintf(out, "conta %d: estado ilegível: %v\n", n, err)

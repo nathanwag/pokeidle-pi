@@ -21,8 +21,10 @@ try {
     }
     # Maximizada e com RemoteResize: a tela do servidor passa a ter o tamanho exato desta janela (sem barras de rolagem, em
     # qualquer monitor), e os quadros das contas se reorganizam. F8 → Full screen também acompanha.
+    # Qualidade fixa no máximo (a escolha automática baixa o JPEG pela rede): só pesa com a tela aberta.
     Start-Process "$pasta\vncviewer64.exe" -Wait -ArgumentList @(
-        "localhost::$porta", '-Maximize=1', '-RemoteResize=1', '-Shared=1', '-SecurityTypes=None')
+        "localhost::$porta", '-Maximize=1', '-RemoteResize=1', '-Shared=1', '-SecurityTypes=None',
+        '-AutoSelect=0', '-QualityLevel=9', '-CompressLevel=2', '-FullColor=1')
 } finally {
     if (-not $tunel.HasExited) { Stop-Process -Id $tunel.Id -Force }
 }
