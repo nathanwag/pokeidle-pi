@@ -24,7 +24,7 @@ cd pokeidle-server
 sh scripts/deploy.sh
 ```
 
-**No PC** (baixa o TigerVNC Viewer conferido e cria o atalho **PokeIdle Server** na área de trabalho):
+**No PC** (baixa o TigerVNC Viewer conferido e cria o atalho **PokeIdle Server** no Menu Iniciar, achado pela pesquisa do Windows):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\instalar-atalho.ps1

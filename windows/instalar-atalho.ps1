@@ -1,4 +1,4 @@
-﻿# Instala o atalho "PokeIdle Server" na área de trabalho (num PC novo: `ssh` até o servidor já funcionando, ver a skill
+﻿# Instala o atalho "PokeIdle Server" no Menu Iniciar (num PC novo: `ssh` até o servidor já funcionando, ver a skill
 # homelab). Se faltar o visualizador, baixa o TigerVNC Viewer e só aceita o arquivo com o hash conferido em 02/12/2026.
 $ErrorActionPreference = 'Stop'
 $destino = "$env:LOCALAPPDATA\Programs\PokeIdleServer"
@@ -22,7 +22,8 @@ if (-not (Test-Path $viewer)) {
 }
 
 $shell = New-Object -ComObject WScript.Shell
-$atalho = $shell.CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\PokeIdle Server.lnk")
+# No Menu Iniciar (e não na área de trabalho) para aparecer na pesquisa do Windows.
+$atalho = $shell.CreateShortcut("$([Environment]::GetFolderPath('Programs'))\PokeIdle Server.lnk")
 # conhost --headless: no Windows 11 o terminal padrão (Windows Terminal) ignora o -WindowStyle Hidden e deixa uma
 # janela aberta; o console sem janela roda o script e o túnel sem mostrar nada.
 $atalho.TargetPath = "$env:WINDIR\System32\conhost.exe"
