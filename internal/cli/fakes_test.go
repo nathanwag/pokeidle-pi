@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -49,14 +48,13 @@ type navegador struct {
 	ritmos       map[int][]int
 	recompras    map[int][]cli.Recompra
 	pvps         map[int][]cli.Pvp
-	avaliados    map[int][]string
 	janelas      map[int]cli.Retangulo
 	recarregadas []int
 }
 
 func novoNavegador() *navegador {
 	return &navegador{leituras: map[int]cli.Leitura{}, ultra: map[int][]bool{}, ritmos: map[int][]int{},
-		recompras: map[int][]cli.Recompra{}, pvps: map[int][]cli.Pvp{}, avaliados: map[int][]string{},
+		recompras: map[int][]cli.Recompra{}, pvps: map[int][]cli.Pvp{},
 		janelas: map[int]cli.Retangulo{}}
 }
 
@@ -81,10 +79,6 @@ func (b *navegador) Recompra(n int, cfg cli.Recompra) error {
 func (b *navegador) Pvp(n int, p cli.Pvp) error {
 	b.pvps[n] = append(b.pvps[n], p)
 	return nil
-}
-func (b *navegador) Avaliar(n int, js string) (json.RawMessage, error) {
-	b.avaliados[n] = append(b.avaliados[n], js)
-	return json.RawMessage(`"ok"`), nil
 }
 func (b *navegador) Recarregar(n int) error {
 	b.recarregadas = append(b.recarregadas, n)

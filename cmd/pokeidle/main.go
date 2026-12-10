@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/nathanwag/pokeidle-server/internal/cli"
@@ -28,7 +30,31 @@ func main() {
 		serve(d, chromium)
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "eval" {
+		os.Exit(avaliar(os.Args[2:], d.Contas, chromium))
+	}
 	os.Exit(cli.Run(os.Args[1:], d, os.Stdout))
+}
+
+// avaliar é o `pokeidle eval N 'js'`: roda JavaScript na página da conta, só para diagnóstico. Fica fora da CLI
+// porque o cli.Navegador fala em operações do jogo, não em JavaScript.
+func avaliar(args []string, contas int, chromium sistema.Chromium) int {
+	if len(args) != 2 {
+		fmt.Println("uso: pokeidle eval N 'js'")
+		return 2
+	}
+	n, err := strconv.Atoi(args[0])
+	if err != nil || n < 1 || n > contas {
+		fmt.Printf("conta inválida: %s (de 1 a %d)\n", args[0], contas)
+		return 2
+	}
+	v, err := chromium.Avaliar(n, args[1])
+	if err != nil {
+		fmt.Printf("conta %d: %v\n", n, err)
+		return 1
+	}
+	fmt.Println(string(v))
+	return 0
 }
 
 // serve é o pokeidle-painel.service: o vigia a cada minuto, a API e o fundo do deck em 127.0.0.1:3010, o ritmo pelo visualizador e a ponte com os

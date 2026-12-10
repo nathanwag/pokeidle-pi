@@ -58,8 +58,6 @@ type Navegador interface {
 	Recompra(n int, cfg Recompra) error
 	// Pvp põe a fila de PvP do pvp.js no estado pedido (a tela e a velocidade antes de entrar na fila).
 	Pvp(n int, p Pvp) error
-	// Avaliar roda JS e devolve o valor: só para diagnóstico (pokeidle eval).
-	Avaliar(n int, js string) (json.RawMessage, error)
 	Recarregar(n int) error
 	Posicionar(n int, r Retangulo) error
 }
@@ -101,22 +99,6 @@ func Run(args []string, d Deps, out io.Writer) int {
 		return status(d, store, out)
 	case "ritmo":
 		return ritmo(d, out)
-	case "eval":
-		if len(args) != 3 {
-			fmt.Fprintln(out, "uso: pokeidle eval N 'js'")
-			return 2
-		}
-		n, ok := numeroConta(args[:2], d, out)
-		if !ok {
-			return 2
-		}
-		v, err := d.Navegador.Avaliar(n, args[2])
-		if err != nil {
-			fmt.Fprintf(out, "conta %d: %v\n", n, err)
-			return 1
-		}
-		fmt.Fprintln(out, string(v))
-		return 0
 	case "watch":
 		if len(args) > 1 && args[1] == "--once" {
 			return vigiar(d, store, out)

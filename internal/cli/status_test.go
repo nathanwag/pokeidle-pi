@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"testing"
 
@@ -31,16 +30,5 @@ func TestStatusMostraEsperaPausaEORegistroDaRecompra(t *testing.T) {
 		if !strings.Contains(saida, quer) {
 			t.Errorf("status sem %q:\n%s", quer, saida)
 		}
-	}
-}
-
-func TestEvalRodaOScriptNaPaginaDaConta(t *testing.T) {
-	a := novoAmbiente(t, 1)
-	a.u.ativas[1] = true
-
-	a.rodar("eval", "1", "document.title")
-
-	if !slices.Equal(a.nav.avaliados[1], []string{"document.title"}) {
-		t.Fatalf("avaliados = %q", a.nav.avaliados[1])
 	}
 }
