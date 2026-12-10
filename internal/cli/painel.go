@@ -95,7 +95,7 @@ func Painel(d Deps) http.Handler {
 		// Manda na hora para a conta aberta, sem esperar a próxima passada do vigia.
 		if d.Unidades.Ativa(n) {
 			if err := d.Navegador.Recompra(n, cfg); err == nil {
-				_ = mudar(store, n, func(e *conta.Estado) { e.RecompraEnviada = marca(cfg) })
+				_ = store.Mudar(n, func(e *conta.Estado) { e.RecompraEnviada = marca(cfg) })
 			}
 		}
 		responder(w, cfg)

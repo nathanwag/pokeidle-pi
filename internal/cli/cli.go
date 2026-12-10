@@ -138,16 +138,6 @@ func numeroConta(args []string, d Deps, out io.Writer) (int, bool) {
 	return n, true
 }
 
-// mudar lê o estado da conta, aplica a mudança e grava.
-func mudar(store conta.Store, n int, f func(*conta.Estado)) error {
-	e, err := store.Load(n)
-	if err != nil {
-		return fmt.Errorf("estado ilegível: %w", err)
-	}
-	f(&e)
-	return store.Save(n, e)
-}
-
 func ensure(d Deps, store conta.Store, out io.Writer) int {
 	for n := 1; n <= d.Contas; n++ {
 		if !d.Unidades.Habilitada(n) || d.Unidades.Ativa(n) {
@@ -176,7 +166,7 @@ func ensure(d Deps, store conta.Store, out io.Writer) int {
 }
 
 func pause(d Deps, store conta.Store, n int, out io.Writer) int {
-	if err := mudar(store, n, func(e *conta.Estado) { e.Pausada = true }); err != nil {
+	if err := store.Mudar(n, func(e *conta.Estado) { e.Pausada = true }); err != nil {
 		fmt.Fprintf(out, "conta %d: %v\n", n, err)
 		return 1
 	}
@@ -191,7 +181,7 @@ func pause(d Deps, store conta.Store, n int, out io.Writer) int {
 }
 
 func resume(d Deps, store conta.Store, n int, out io.Writer) int {
-	if err := mudar(store, n, func(e *conta.Estado) { *e = conta.Estado{} }); err != nil {
+	if err := store.Mudar(n, func(e *conta.Estado) { *e = conta.Estado{} }); err != nil {
 		fmt.Fprintf(out, "conta %d: %v\n", n, err)
 		return 1
 	}
@@ -204,7 +194,7 @@ func resume(d Deps, store conta.Store, n int, out io.Writer) int {
 
 // login abre a conta para o operador entrar pela tela remota; até a conta chegar ao jogo, a tela de login é esperada.
 func login(d Deps, store conta.Store, n int, out io.Writer) int {
-	if err := mudar(store, n, func(e *conta.Estado) { *e = conta.Estado{AguardandoLogin: true} }); err != nil {
+	if err := store.Mudar(n, func(e *conta.Estado) { *e = conta.Estado{AguardandoLogin: true} }); err != nil {
 		fmt.Fprintf(out, "conta %d: %v\n", n, err)
 		return 1
 	}
@@ -262,7 +252,7 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 		}
 		if e.LoginSeguidos >= 2 {
 			e.LoginSeguidos = 0
-			if err := store.Save(n, e); err != nil {
+			if err := gravarDoVigia(store, n, antes, e); err != nil {
 				fmt.Fprintf(out, "conta %d: %v\n", n, err)
 				continue
 			}
@@ -300,7 +290,7 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 			}
 		}
 		if e != antes {
-			if err := store.Save(n, e); err != nil {
+			if err := gravarDoVigia(store, n, antes, e); err != nil {
 				fmt.Fprintf(out, "conta %d: %v\n", n, err)
 			}
 		}
@@ -308,6 +298,31 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 	// Janela reaberta (ou arrastada) volta ao lugar do layout, como os painéis fixos do Deck.
 	posicionar(d, lerLayout(d))
 	return 0
+}
+
+// gravarDoVigia relê a conta e aplica só o que a passada mudou: o painel pode ter pausado ou liberado a conta enquanto
+// o vigia falava com a página, e gravar a cópia lida no começo desfaria isso.
+func gravarDoVigia(store conta.Store, n int, antes, depois conta.Estado) error {
+	return store.Mudar(n, func(e *conta.Estado) {
+		if depois.AguardandoLogin != antes.AguardandoLogin {
+			e.AguardandoLogin = depois.AguardandoLogin
+		}
+		if depois.LoginSeguidos != antes.LoginSeguidos {
+			e.LoginSeguidos = depois.LoginSeguidos
+		}
+		if depois.Carregando != antes.Carregando {
+			e.Carregando = depois.Carregando
+		}
+		if depois.Recargas != antes.Recargas {
+			e.Recargas = depois.Recargas
+		}
+		if depois.RecompraEnviada != antes.RecompraEnviada {
+			e.RecompraEnviada = depois.RecompraEnviada
+		}
+		if depois.PvpEnviado != antes.PvpEnviado {
+			e.PvpEnviado = depois.PvpEnviado
+		}
+	})
 }
 
 func arquivoLeitura(d Deps, n int) string {
@@ -421,7 +436,7 @@ func marca(v any) string {
 
 // esperar deixa a conta parada até o operador liberar: fecha o navegador para não disputar a sessão.
 func esperar(d Deps, store conta.Store, n int, motivo string, out io.Writer) {
-	err := mudar(store, n, func(e *conta.Estado) { e.Espera = &conta.Espera{Motivo: motivo, Desde: d.Agora()} })
+	err := store.Mudar(n, func(e *conta.Estado) { e.Espera = &conta.Espera{Motivo: motivo, Desde: d.Agora()} })
 	if err != nil {
 		fmt.Fprintf(out, "conta %d: %v\n", n, err)
 		return

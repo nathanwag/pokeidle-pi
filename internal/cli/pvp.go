@@ -101,7 +101,7 @@ func rotasPvp(m *http.ServeMux, d Deps, store conta.Store) {
 		}
 		if d.Unidades.Ativa(n) {
 			if err := d.Navegador.Pvp(n, p); err == nil {
-				_ = mudar(store, n, func(e *conta.Estado) { e.PvpEnviado = marca(p) })
+				_ = store.Mudar(n, func(e *conta.Estado) { e.PvpEnviado = marca(p) })
 			}
 		}
 		responder(w, p)

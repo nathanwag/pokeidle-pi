@@ -50,6 +50,8 @@ type navegador struct {
 	pvps         map[int][]cli.Pvp
 	janelas      map[int]cli.Retangulo
 	recarregadas []int
+	// aoRecarregar roda no meio da recarga: o que o painel faz enquanto o vigia está na página.
+	aoRecarregar func(n int)
 }
 
 func novoNavegador() *navegador {
@@ -81,6 +83,9 @@ func (b *navegador) Pvp(n int, p cli.Pvp) error {
 	return nil
 }
 func (b *navegador) Recarregar(n int) error {
+	if b.aoRecarregar != nil {
+		b.aoRecarregar(n)
+	}
 	b.recarregadas = append(b.recarregadas, n)
 	return nil
 }

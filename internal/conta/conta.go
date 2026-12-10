@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -47,8 +48,25 @@ func (s Store) Load(n int) (Estado, error) {
 	return e, json.Unmarshal(b, &e)
 }
 
-// Save grava num temporário e renomeia: o vigia e a CLI podem escrever ao mesmo tempo sem deixar JSON pela metade.
-func (s Store) Save(n int, e Estado) error {
+// trava faz do ler-mudar-gravar uma operação só dentro do processo: o vigia, o painel e as pontes mudam as contas
+// em goroutines do mesmo serve.
+var trava sync.Mutex
+
+// Mudar lê o estado da conta, aplica f e grava, sem outra mudança do processo no meio.
+func (s Store) Mudar(n int, f func(*Estado)) error {
+	trava.Lock()
+	defer trava.Unlock()
+	e, err := s.Load(n)
+	if err != nil {
+		return fmt.Errorf("estado ilegível: %w", err)
+	}
+	f(&e)
+	return s.gravar(n, e)
+}
+
+// gravar grava num temporário de nome único e renomeia: o `pokeidle` rodado pelo SSH é outro processo, fora da trava,
+// e nenhum dos dois deixa JSON pela metade.
+func (s Store) gravar(n int, e Estado) error {
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return err
 	}
@@ -56,9 +74,21 @@ func (s Store) Save(n int, e Estado) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.arquivo(n) + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	tmp, err := os.CreateTemp(s.Dir, filepath.Base(s.arquivo(n))+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.arquivo(n))
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil && !errors.Is(err, errors.ErrUnsupported) {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), s.arquivo(n))
 }
