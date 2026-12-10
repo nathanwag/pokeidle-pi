@@ -149,6 +149,25 @@ func (c Chromium) ponte(ctx context.Context, n int, atender func(metodo, caminho
 		if err != nil {
 			return err
 		}
+		if ev.Method == "Runtime.executionContextCreated" {
+			// Documento novo na aba (o jogo redireciona e recarrega): o addScriptToEvaluateOnNewDocument nem sempre
+			// chega a ele, e sem o __deckConta os botões do cabeçalho pedem /api/contas/undefined.
+			var c struct {
+				Context struct {
+					ID      int `json:"id"`
+					AuxData struct {
+						IsDefault bool `json:"isDefault"`
+					} `json:"auxData"`
+				} `json:"context"`
+			}
+			if json.Unmarshal(ev.Params, &c) == nil && c.Context.AuxData.IsDefault {
+				if err := s.enviar(ctx, "Runtime.evaluate", map[string]any{"contextId": c.Context.ID,
+					"expression": conta + " window.__deckPronto?.();"}); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		if ev.Method != "Runtime.bindingCalled" {
 			continue
 		}

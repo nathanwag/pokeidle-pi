@@ -1,0 +1,81 @@
+package sistema
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// cdpFalso faz o papel da página da conta: responde a todo comando e repassa as expressões avaliadas.
+func cdpFalso(t *testing.T, aoConectar func(ctx context.Context, c *websocket.Conn)) (int, <-chan map[string]any) {
+	t.Helper()
+	cmds := make(chan map[string]any, 100)
+	mux := http.NewServeMux()
+	var srv *httptest.Server
+	mux.HandleFunc("/json/list", func(w http.ResponseWriter, r *http.Request) {
+		ws := "ws" + strings.TrimPrefix(srv.URL, "http") + "/pagina"
+		fmt.Fprintf(w, `[{"type":"page","url":"https://pokeidle.io/app","webSocketDebuggerUrl":%q}]`, ws)
+	})
+	mux.HandleFunc("/pagina", func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.CloseNow()
+		ctx := r.Context()
+		for {
+			_, b, err := c.Read(ctx)
+			if err != nil {
+				return
+			}
+			var m map[string]any
+			_ = json.Unmarshal(b, &m)
+			cmds <- m
+			_ = c.Write(ctx, websocket.MessageText, []byte(fmt.Sprintf(`{"id":%v,"result":{}}`, m["id"])))
+			if m["method"] == "Runtime.evaluate" && aoConectar != nil {
+				f := aoConectar
+				aoConectar = nil
+				f(ctx, c)
+			}
+		}
+	})
+	srv = httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	_, porta, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	p, _ := strconv.Atoi(porta)
+	return p, cmds
+}
+
+func TestPonteInformaAContaAPaginaQueNavegou(t *testing.T) {
+	porta, cmds := cdpFalso(t, func(ctx context.Context, c *websocket.Conn) {
+		// O jogo trocou de documento depois que a ponte conectou (redireciona para /app, recarrega).
+		_ = c.Write(ctx, websocket.MessageText, []byte(
+			`{"method":"Runtime.executionContextCreated","params":{"context":{"id":7,"auxData":{"isDefault":true}}}}`))
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Chromium{PortaBase: porta - 3}.Ponte(ctx, 3, func(string, string, string) (int, string) { return 200, "{}" })
+
+	prazo := time.After(3 * time.Second)
+	for {
+		select {
+		case m := <-cmds:
+			p, _ := m["params"].(map[string]any)
+			expr, _ := p["expression"].(string)
+			if m["method"] == "Runtime.evaluate" && p["contextId"] == float64(7) && strings.Contains(expr, "window.__deckConta = 3;") {
+				return
+			}
+		case <-prazo:
+			t.Fatal("a página nova não ficou sabendo que é a Conta 3")
+		}
+	}
+}
