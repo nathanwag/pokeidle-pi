@@ -69,7 +69,7 @@ func Painel(d Deps) http.Handler {
 		responder(w, map[string]bool{"ok": true})
 	})
 	m.HandleFunc("GET /api/contas/{n}/recompra", comConta(d, func(w http.ResponseWriter, r *http.Request, n int) {
-		cfg, err := lerRecompra(d, n)
+		cfg, _, err := lerRecompra(d, n)
 		if err != nil {
 			falhar(w, http.StatusInternalServerError, err.Error())
 			return
@@ -90,8 +90,9 @@ func Painel(d Deps) http.Handler {
 		}
 		// Manda na hora para a conta aberta, sem esperar a próxima passada do vigia.
 		if d.Unidades.Ativa(n) {
-			var out bytes.Buffer
-			_ = mudar(store, n, func(e *conta.Estado) { configurarRecompra(d, n, Leitura{}, e, &out) })
+			if err := d.Navegador.Recompra(n, cfg); err == nil {
+				_ = mudar(store, n, func(e *conta.Estado) { e.RecompraEnviada = marca(cfg) })
+			}
 		}
 		responder(w, cfg)
 	}))
@@ -247,19 +248,20 @@ func arquivoRecompra(d Deps, n int) string {
 	return filepath.Join(d.Dir, fmt.Sprintf("recompra-%d.json", n))
 }
 
-func lerRecompra(d Deps, n int) (Recompra, error) {
+// lerRecompra completa o arquivo com os valores de fábrica; sem arquivo, são eles, e existe diz que não há.
+func lerRecompra(d Deps, n int) (cfg Recompra, existe bool, err error) {
 	b, err := os.ReadFile(arquivoRecompra(d, n))
 	if errors.Is(err, os.ErrNotExist) {
-		return recompraDeFabrica(), nil
+		return recompraDeFabrica(), false, nil
 	}
 	if err != nil {
-		return Recompra{}, err
+		return Recompra{}, false, err
 	}
-	cfg := recompraDeFabrica()
+	cfg = recompraDeFabrica()
 	if err := json.Unmarshal(b, &cfg); err != nil {
-		return Recompra{}, err
+		return Recompra{}, false, err
 	}
-	return cfg.normalizada(), nil
+	return cfg.normalizada(), true, nil
 }
 
 func lerLayout(d Deps) Layout {

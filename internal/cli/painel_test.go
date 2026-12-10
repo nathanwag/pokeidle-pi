@@ -112,6 +112,20 @@ func TestSalvarRecompraGravaOArquivoEMandaNaHoraParaAContaAberta(t *testing.T) {
 	}
 }
 
+// Reenviar zera a pausa da recompra depois de falhas: o que o painel já mandou o vigia não manda de novo.
+func TestRecompraSalvaPeloPainelNaoEReenviadaPeloVigia(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+	a.api("PUT", "/api/contas/1/recompra", recompraPequena)
+	a.nav.leituras[1] = cli.Leitura{NoJogo: true, RecompraConfigurada: true}
+
+	a.rodar("watch", "--once")
+
+	if n := len(a.nav.recompras[1]); n != 1 {
+		t.Fatalf("configure mandado %d vezes, quer só o do painel", n)
+	}
+}
+
 func TestRecompraInvalidaERecusada(t *testing.T) {
 	a := novoAmbiente(t, 1)
 

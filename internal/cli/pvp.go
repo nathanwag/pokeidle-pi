@@ -62,15 +62,15 @@ func configurarPvp(d Deps, n int, l Leitura, e *conta.Estado, out io.Writer) {
 	if !existe {
 		return
 	}
-	marca := marca(p)
-	if l.PvpLigado == p.On && marca == e.PvpEnviado {
+	m := marca(p)
+	if l.PvpLigado == p.On && m == e.PvpEnviado {
 		return
 	}
 	if err := d.Navegador.Pvp(n, p); err != nil {
 		fmt.Fprintf(out, "conta %d: fila de PvP não configurada: %v\n", n, err)
 		return
 	}
-	e.PvpEnviado = marca
+	e.PvpEnviado = m
 	if p.On {
 		fmt.Fprintf(out, "conta %d: fila de PvP ligada\n", n)
 	} else {

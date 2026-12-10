@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -411,12 +410,12 @@ func descreverLeitura(l Leitura) string {
 // da página. A página recarregada começa sem configuração; fora isso só reenvia quando a configuração muda, porque
 // configurar de novo zera a pausa da recompra depois de falhas.
 func configurarRecompra(d Deps, n int, l Leitura, e *conta.Estado, out io.Writer) {
-	if _, err := os.Stat(arquivoRecompra(d, n)); errors.Is(err, os.ErrNotExist) {
-		return
-	}
-	cfg, err := lerRecompra(d, n)
+	cfg, existe, err := lerRecompra(d, n)
 	if err != nil {
 		fmt.Fprintf(out, "conta %d: recompra-%d.json ilegível: %v\n", n, n, err)
+		return
+	}
+	if !existe {
 		return
 	}
 	m := marca(cfg)
