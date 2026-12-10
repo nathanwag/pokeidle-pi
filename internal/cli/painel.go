@@ -23,6 +23,10 @@ func Painel(d Deps) http.Handler {
 	m.HandleFunc("GET /api/contas", func(w http.ResponseWriter, r *http.Request) {
 		responder(w, listarContas(d, store))
 	})
+	// O cabeçalho dentro do jogo pergunta qual conta ele mostra (a ponte da conta põe o número no caminho).
+	m.HandleFunc("GET /api/contas/{n}/conta", comConta(d, func(w http.ResponseWriter, r *http.Request, n int) {
+		responder(w, contaPainel(d, store, n))
+	}))
 	m.HandleFunc("POST /api/contas/{n}/ligar", comConta(d, func(w http.ResponseWriter, r *http.Request, n int) {
 		if !d.Unidades.Habilitada(n) {
 			if err := d.Unidades.Habilitar(n); err != nil {
@@ -190,18 +194,22 @@ type ContaPainel struct {
 func listarContas(d Deps, store conta.Store) []ContaPainel {
 	var r []ContaPainel
 	for n := 1; n <= d.Contas; n++ {
-		e, _ := store.Load(n)
-		c := ContaPainel{N: n, Habilitada: d.Unidades.Habilitada(n), Ativa: d.Unidades.Ativa(n), Pausada: e.Pausada,
-			Espera: e.Espera, AguardandoLogin: e.AguardandoLogin}
-		if c.Ativa {
-			var u ultimaLeitura
-			if b, err := os.ReadFile(arquivoLeitura(d, n)); err == nil && json.Unmarshal(b, &u) == nil {
-				c.Leitura = &u
-			}
-		}
-		r = append(r, c)
+		r = append(r, contaPainel(d, store, n))
 	}
 	return r
+}
+
+func contaPainel(d Deps, store conta.Store, n int) ContaPainel {
+	e, _ := store.Load(n)
+	c := ContaPainel{N: n, Habilitada: d.Unidades.Habilitada(n), Ativa: d.Unidades.Ativa(n), Pausada: e.Pausada,
+		Espera: e.Espera, AguardandoLogin: e.AguardandoLogin}
+	if c.Ativa {
+		var u ultimaLeitura
+		if b, err := os.ReadFile(arquivoLeitura(d, n)); err == nil && json.Unmarshal(b, &u) == nil {
+			c.Leitura = &u
+		}
+	}
+	return c
 }
 
 // Recompra é o RestockConfig do PokeIdle Deck (deck.json → Restock), no formato que o recompra.js recebe.

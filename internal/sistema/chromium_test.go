@@ -1,7 +1,6 @@
 package sistema
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -10,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/coder/websocket"
 
@@ -18,7 +16,7 @@ import (
 )
 
 // cdpFalso faz o papel da página da conta: responde a todo comando com o valor dado e repassa as expressões avaliadas.
-func cdpFalso(t *testing.T, valor string, aoConectar func(ctx context.Context, c *websocket.Conn)) (int, <-chan map[string]any) {
+func cdpFalso(t *testing.T, valor string) (int, <-chan map[string]any) {
 	t.Helper()
 	cmds := make(chan map[string]any, 100)
 	mux := http.NewServeMux()
@@ -43,11 +41,6 @@ func cdpFalso(t *testing.T, valor string, aoConectar func(ctx context.Context, c
 			_ = json.Unmarshal(b, &m)
 			cmds <- m
 			_ = c.Write(ctx, websocket.MessageText, []byte(fmt.Sprintf(`{"id":%v,"result":{"result":{"value":%s}}}`, m["id"], valor)))
-			if m["method"] == "Runtime.evaluate" && aoConectar != nil {
-				f := aoConectar
-				aoConectar = nil
-				f(ctx, c)
-			}
 		}
 	})
 	srv = httptest.NewServer(mux)
@@ -57,33 +50,8 @@ func cdpFalso(t *testing.T, valor string, aoConectar func(ctx context.Context, c
 	return p, cmds
 }
 
-func TestPonteInformaAContaAPaginaQueNavegou(t *testing.T) {
-	porta, cmds := cdpFalso(t, "true", func(ctx context.Context, c *websocket.Conn) {
-		// O jogo trocou de documento depois que a ponte conectou (redireciona para /app, recarrega).
-		_ = c.Write(ctx, websocket.MessageText, []byte(
-			`{"method":"Runtime.executionContextCreated","params":{"context":{"id":7,"auxData":{"isDefault":true}}}}`))
-	})
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go Chromium{PortaBase: porta - 3}.Ponte(ctx, 3, func(string, string, string) (int, string) { return 200, "{}" })
-
-	prazo := time.After(3 * time.Second)
-	for {
-		select {
-		case m := <-cmds:
-			p, _ := m["params"].(map[string]any)
-			expr, _ := p["expression"].(string)
-			if m["method"] == "Runtime.evaluate" && p["contextId"] == float64(7) && strings.Contains(expr, "window.__deckConta = 3;") {
-				return
-			}
-		case <-prazo:
-			t.Fatal("a página nova não ficou sabendo que é a Conta 3")
-		}
-	}
-}
-
 func TestRecompraChegaInteiraAoRecompraJs(t *testing.T) {
-	porta, cmds := cdpFalso(t, "true", nil)
+	porta, cmds := cdpFalso(t, "true")
 	cfg := cli.Recompra{On: true, Balls: cli.RegraCompra{On: true, ID: 4, Buy: 50, Below: 20}, GoldFloor: 10_000}
 
 	if err := (Chromium{PortaBase: porta - 1}).Recompra(1, cfg); err != nil {
@@ -102,7 +70,7 @@ func TestRecompraChegaInteiraAoRecompraJs(t *testing.T) {
 
 // A página devolve false quando não fez o pedido (a peça do Deck ainda não carregou, o ULTRA não ligou).
 func TestPedidoQueAPaginaNaoFezVoltaComoErro(t *testing.T) {
-	porta, _ := cdpFalso(t, "false", nil)
+	porta, _ := cdpFalso(t, "false")
 	c := Chromium{PortaBase: porta - 1}
 
 	for nome, err := range map[string]error{

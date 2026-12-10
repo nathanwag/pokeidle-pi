@@ -20,7 +20,7 @@
   }
 
   // A ponte: pedido com id, resposta em __deckResposta(id, status, corpo). A página pede só a ação ("recarregar",
-  // "recompra"): a ponte já sabe de qual conta ela é. O window.__deckConta é só para mostrar o nome.
+  // "recompra", "conta" para saber o nome): a ponte já sabe de qual conta ela é.
   let seq = 0;
   const esperando = new Map();
   window.__deckResposta = (id, status, corpo) => {
@@ -39,7 +39,14 @@
     window.__deckChamar(JSON.stringify({ id, metodo, acao, corpo: corpo == null ? '' : JSON.stringify(corpo) }));
     setTimeout(() => { if (esperando.delete(id)) falha(new Error('o servidor não respondeu')); }, 20000);
   });
-  window.__deckPronto = () => atualizar();
+
+  // O número da conta, perguntado à ponte uma vez por documento (o binding sobrevive às recargas da página).
+  let numero = null, perguntando = false;
+  const conhecerConta = () => {
+    if (numero != null || perguntando || typeof window.__deckChamar !== 'function') return;
+    perguntando = true;
+    api('GET', 'conta').then((c) => { numero = c.n; atualizar(); }).catch(() => { }).finally(() => { perguntando = false; });
+  };
 
   const ICONES = {
     power: '<path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
@@ -165,10 +172,11 @@
     const m = Math.floor(ms / 60000);
     return m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
   };
-  const nomeConta = () => (window.__deckConta ? `Conta ${window.__deckConta}` : 'conta');
+  const nomeConta = () => (numero ? `Conta ${numero}` : 'conta');
   const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('pt-BR');
 
   function atualizar() {
+    conhecerConta();
     ajustar();
     $('.nome').textContent = nomeConta().replace(/^c/, 'C');
     $('.tempo').textContent = fmtTempo(performance.now());
@@ -435,4 +443,5 @@
     };
     janela.atualizar(window.__deckRecompra?.summary());
   }
+  conhecerConta();
 })();

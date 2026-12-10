@@ -79,8 +79,8 @@ func (c Chromium) comSessao(n int, f func(context.Context, *sessao) error) error
 }
 
 // Ponte mantém uma sessão aberta com a página da conta para os botões do cabeçalho dentro do jogo: a página chama
-// window.__deckChamar(json) (um binding do CDP, sem rede) e recebe a resposta em window.__deckResposta. A
-// página pede só a ação; a conta é a desta ponte. O window.__deckConta serve só para o cabeçalho mostrar o nome. Se a
+// window.__deckChamar(json) (um binding do CDP, sem rede, que sobrevive às recargas) e recebe a resposta em
+// window.__deckResposta. A página pede só a ação, inclusive qual conta ela é; a conta é a desta ponte. Se a
 // janela fecha, tenta de novo a cada 5 s.
 func (c Chromium) Ponte(ctx context.Context, n int, atender func(metodo, acao, corpo string) (int, string)) {
 	for ctx.Err() == nil {
@@ -101,43 +101,16 @@ func (c Chromium) ponte(ctx context.Context, n int, atender func(metodo, acao, c
 		return err
 	}
 	defer s.conn.CloseNow()
-	conta := fmt.Sprintf("window.__deckConta = %d;", n)
-	for _, passo := range []struct {
-		metodo string
-		params map[string]any
-	}{
-		{"Runtime.enable", nil},
-		{"Runtime.addBinding", map[string]any{"name": "__deckChamar"}},
-		{"Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": conta}},
-		{"Runtime.evaluate", map[string]any{"expression": conta + " window.__deckPronto?.();"}},
-	} {
-		if _, err := s.chamar(ctx, passo.metodo, passo.params); err != nil {
-			return err
-		}
+	if _, err := s.chamar(ctx, "Runtime.enable", nil); err != nil {
+		return err
+	}
+	if _, err := s.chamar(ctx, "Runtime.addBinding", map[string]any{"name": "__deckChamar"}); err != nil {
+		return err
 	}
 	for {
 		ev, err := s.evento(ctx)
 		if err != nil {
 			return err
-		}
-		if ev.Method == "Runtime.executionContextCreated" {
-			// Documento novo na aba (o jogo redireciona e recarrega): o addScriptToEvaluateOnNewDocument nem sempre
-			// chega a ele, e sem o __deckConta o cabeçalho fica sem o nome da conta.
-			var c struct {
-				Context struct {
-					ID      int `json:"id"`
-					AuxData struct {
-						IsDefault bool `json:"isDefault"`
-					} `json:"auxData"`
-				} `json:"context"`
-			}
-			if json.Unmarshal(ev.Params, &c) == nil && c.Context.AuxData.IsDefault {
-				if err := s.enviar(ctx, "Runtime.evaluate", map[string]any{"contextId": c.Context.ID,
-					"expression": conta + " window.__deckPronto?.();"}); err != nil {
-					return err
-				}
-			}
-			continue
 		}
 		if ev.Method != "Runtime.bindingCalled" {
 			continue

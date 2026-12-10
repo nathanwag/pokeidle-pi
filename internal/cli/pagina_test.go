@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -48,5 +49,18 @@ func TestDuploCliqueAmpliaAContaEDepoisVoltaParaAGrade(t *testing.T) {
 	atender("POST", "ampliar", "")
 	if a.nav.janelas[3].L != 960 {
 		t.Fatalf("janela da 3 = %+v, quer de volta na grade", a.nav.janelas[3])
+	}
+}
+
+// O cabeçalho pergunta à ponte qual conta ele mostra: nada precisa ser injetado na página a cada documento novo.
+func TestCabecalhoPerguntaAContaAPonte(t *testing.T) {
+	a := novoAmbiente(t, 3)
+	atender := cli.AtenderPagina(cli.Painel(a.dep), 3)
+
+	code, corpo := atender("GET", "conta", "")
+
+	var c cli.ContaPainel
+	if code != http.StatusOK || json.Unmarshal([]byte(corpo), &c) != nil || c.N != 3 || !c.Habilitada {
+		t.Fatalf("código %d, corpo %s: quer a conta 3", code, corpo)
 	}
 }
