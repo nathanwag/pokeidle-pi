@@ -17,8 +17,8 @@ import (
 	"github.com/nathanwag/pokeidle-server/internal/cli"
 )
 
-// cdpFalso faz o papel da página da conta: responde a todo comando e repassa as expressões avaliadas.
-func cdpFalso(t *testing.T, aoConectar func(ctx context.Context, c *websocket.Conn)) (int, <-chan map[string]any) {
+// cdpFalso faz o papel da página da conta: responde a todo comando com o valor dado e repassa as expressões avaliadas.
+func cdpFalso(t *testing.T, valor string, aoConectar func(ctx context.Context, c *websocket.Conn)) (int, <-chan map[string]any) {
 	t.Helper()
 	cmds := make(chan map[string]any, 100)
 	mux := http.NewServeMux()
@@ -42,7 +42,7 @@ func cdpFalso(t *testing.T, aoConectar func(ctx context.Context, c *websocket.Co
 			var m map[string]any
 			_ = json.Unmarshal(b, &m)
 			cmds <- m
-			_ = c.Write(ctx, websocket.MessageText, []byte(fmt.Sprintf(`{"id":%v,"result":{}}`, m["id"])))
+			_ = c.Write(ctx, websocket.MessageText, []byte(fmt.Sprintf(`{"id":%v,"result":{"result":{"value":%s}}}`, m["id"], valor)))
 			if m["method"] == "Runtime.evaluate" && aoConectar != nil {
 				f := aoConectar
 				aoConectar = nil
@@ -58,7 +58,7 @@ func cdpFalso(t *testing.T, aoConectar func(ctx context.Context, c *websocket.Co
 }
 
 func TestPonteInformaAContaAPaginaQueNavegou(t *testing.T) {
-	porta, cmds := cdpFalso(t, func(ctx context.Context, c *websocket.Conn) {
+	porta, cmds := cdpFalso(t, "true", func(ctx context.Context, c *websocket.Conn) {
 		// O jogo trocou de documento depois que a ponte conectou (redireciona para /app, recarrega).
 		_ = c.Write(ctx, websocket.MessageText, []byte(
 			`{"method":"Runtime.executionContextCreated","params":{"context":{"id":7,"auxData":{"isDefault":true}}}}`))
@@ -83,7 +83,7 @@ func TestPonteInformaAContaAPaginaQueNavegou(t *testing.T) {
 }
 
 func TestRecompraChegaInteiraAoRecompraJs(t *testing.T) {
-	porta, cmds := cdpFalso(t, nil)
+	porta, cmds := cdpFalso(t, "true", nil)
 	cfg := cli.Recompra{On: true, Balls: cli.RegraCompra{On: true, ID: 4, Buy: 50, Below: 20}, GoldFloor: 10_000}
 
 	if err := (Chromium{PortaBase: porta - 1}).Recompra(1, cfg); err != nil {
@@ -97,5 +97,22 @@ func TestRecompraChegaInteiraAoRecompraJs(t *testing.T) {
 	var recebida cli.Recompra
 	if !achou || json.Unmarshal([]byte(arg), &recebida) != nil || recebida != cfg {
 		t.Fatalf("a página recebeu %q, quer configure(%+v)", expr, cfg)
+	}
+}
+
+// A página devolve false quando não fez o pedido (a peça do Deck ainda não carregou, o ULTRA não ligou).
+func TestPedidoQueAPaginaNaoFezVoltaComoErro(t *testing.T) {
+	porta, _ := cdpFalso(t, "false", nil)
+	c := Chromium{PortaBase: porta - 1}
+
+	for nome, err := range map[string]error{
+		"ultra":    c.Ultra(1, true),
+		"ritmo":    c.Ritmo(1, 15, 660),
+		"recompra": c.Recompra(1, cli.Recompra{}),
+		"pvp":      c.Pvp(1, cli.Pvp{On: true}),
+	} {
+		if err == nil {
+			t.Errorf("%s: sem erro, quer erro", nome)
+		}
 	}
 }

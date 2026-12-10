@@ -35,25 +35,36 @@ func (c Chromium) Ler(n int) (cli.Leitura, error) {
 	return l, json.Unmarshal(v, &l)
 }
 
+// executar roda um pedido que devolve true quando a página o fez; qualquer outra resposta é erro.
+func (c Chromium) executar(n int, js string) error {
+	v, err := c.avaliar(n, js)
+	if err != nil {
+		return err
+	}
+	if string(v) != "true" {
+		return fmt.Errorf("a página não fez o pedido (respondeu %s)", v)
+	}
+	return nil
+}
+
 // Ultra segue o caminho do jogador, como o SetUltraScript do Deck: liga pelo interruptor das Configurações e
 // desliga pelo "Voltar ao jogo" da tela ULTRA; a escolha fica no localStorage do jogo (cfg-ultra).
-// window.__pokeidleUltra marca a página: se o jogador sair do ULTRA nela, a sonda lê "saiu" e o vigia não religa.
+// window.__pokeidleUltra marca a página que o vigia ligou: se o jogador sair do ULTRA nela, a sonda lê "saiu" e o
+// vigia não religa. Só marca se ligou: o interruptor fora da tela fica para a próxima passada.
 func (c Chromium) Ultra(n int, on bool) error {
-	js := `(() => { if (document.documentElement.classList.contains('modo-ultra')) return true;` +
-		` window.__pokeidleUltra = 1; document.querySelector('#btn-config')?.click(); document.querySelector('#cfg-ultra')?.click();` +
-		` return document.documentElement.classList.contains('modo-ultra'); })()`
+	js := `(() => { const ligado = () => document.documentElement.classList.contains('modo-ultra'); if (ligado()) return true;` +
+		` document.querySelector('#btn-config')?.click(); document.querySelector('#cfg-ultra')?.click();` +
+		` if (ligado()) window.__pokeidleUltra = 1; return ligado(); })()`
 	if !on {
 		js = `(() => { document.querySelector('#ultra-sair')?.click(); localStorage.setItem('cfg-ultra', '0');` +
 			` return !document.documentElement.classList.contains('modo-ultra'); })()`
 	}
-	_, err := c.avaliar(n, js)
-	return err
+	return c.executar(n, js)
 }
 
 // Ritmo: o limites.js lê os dois valores a cada quadro.
 func (c Chromium) Ritmo(n int, fps, spriteMs int) error {
-	_, err := c.avaliar(n, fmt.Sprintf("window.__deckFps = %d; window.__deckSpriteMs = %d; true", fps, spriteMs))
-	return err
+	return c.executar(n, fmt.Sprintf("window.__deckFps = %d; window.__deckSpriteMs = %d; true", fps, spriteMs))
 }
 
 func (c Chromium) Recompra(n int, cfg cli.Recompra) error {
@@ -61,13 +72,14 @@ func (c Chromium) Recompra(n int, cfg cli.Recompra) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.avaliar(n, "window.__deckRecompra ? window.__deckRecompra.configure("+string(b)+") : false")
-	return err
+	return c.executar(n, "window.__deckRecompra ? window.__deckRecompra.configure("+string(b)+") : false")
 }
 
 // Pvp é o SetScript do Deck: a tela e a velocidade primeiro, para a 1ª volta ligada já usar a tela.
 func (c Chromium) Pvp(n int, p cli.Pvp) error {
-	cfg, _ := json.Marshal(map[string]any{"tela": p.Tela, "vel": p.Vel})
-	_, err := c.avaliar(n, fmt.Sprintf("window.__deckPvp ? ((window.__deckPvp.config && window.__deckPvp.config(%s)), window.__deckPvp.set(%t)) : false", cfg, p.On))
-	return err
+	cfg, _ := json.Marshal(struct {
+		Tela string  `json:"tela"`
+		Vel  float64 `json:"vel"`
+	}{p.Tela, p.Vel})
+	return c.executar(n, fmt.Sprintf("window.__deckPvp ? (window.__deckPvp.config(%s), window.__deckPvp.set(%t)) : false", cfg, p.On))
 }
