@@ -17,36 +17,6 @@ import (
 // Chromium fala com o navegador de cada conta pela porta de depuração (só 127.0.0.1): conta N em PortaBase+N.
 type Chromium struct{ PortaBase int }
 
-// sonda lê a página sem mexer nela. Os seletores são os do jogo (app.html): o modal #sessao-tomada, o #login dentro
-// do #portal e o #app. O ULTRA vem como no PokeIdle Deck; "saiu" é o ULTRA que o vigia já religou nesta página e
-// o jogador desligou (para trocar a hunt, por exemplo): o vigia só religa uma vez por carregamento.
-const sonda = `(() => {
-  const vis = (s) => { const el = document.querySelector(s); return !!el && !el.classList.contains('hidden'); };
-  const r = window.__deckRecompra ? window.__deckRecompra.summary() : null;
-  const ultra = document.documentElement.classList.contains('modo-ultra') ? 'ligado'
-    : window.__pokeidleUltra ? 'saiu'
-    : localStorage.getItem('cfg-ultra') === '1' ? 'escolhido'
-    : vis('#app') ? 'normal' : 'fora';
-  return { tomada: vis('#sessao-tomada'), login: vis('#portal') && vis('#login'), noJogo: vis('#app'),
-    recompraConfigurada: !!(r && r.configured), ultra, recompra: r,
-    fps: +window.__deckFps || 0,
-    pvpLigado: (() => { try { return !!window.__deckPvp?.status().on; } catch { return false; } })() };
-})()`
-
-func (c Chromium) Ler(n int) (cli.Leitura, error) {
-	var l cli.Leitura
-	v, err := c.avaliar(n, sonda)
-	if err != nil {
-		return l, err
-	}
-	return l, json.Unmarshal(v, &l)
-}
-
-func (c Chromium) Executar(n int, js string) error {
-	_, err := c.avaliar(n, js)
-	return err
-}
-
 func (c Chromium) Recarregar(n int) error {
 	return c.comSessao(n, func(ctx context.Context, s *sessao) error {
 		_, err := s.chamar(ctx, "Page.reload", map[string]any{"ignoreCache": true})

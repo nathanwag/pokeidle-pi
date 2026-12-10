@@ -4,7 +4,7 @@ As 4 contas do pokeidle.io caçando 24 h no servidor de casa (skill `homelab`), 
 
 ## Desenvolvimento
 
-- Go sem CGO, compilado no PC para `linux/arm64`. `go test ./...` testa a CLI de ponta a ponta com systemd e navegador falsos; adaptadores reais em `internal/sistema`, página do deck em `internal/ui`, extensão em `extensao/deck`.
+- Go sem CGO, compilado no PC para `linux/arm64`. `go test ./...` testa a CLI de ponta a ponta com systemd e navegador falsos; adaptadores reais em `internal/sistema` (o JS do jogo só em `jogo.go`), página do deck em `internal/ui`, extensão em `extensao/deck`.
 - Deploy: `sh scripts/deploy.sh` (testa, compila, envia e instala no servidor). Scripts e `deploy/` em LF.
 - O Chromium só lê a extensão ao abrir: depois de mudar `extensao/`, reinicie as contas abertas (`sudo systemctl restart pokeidle@N`).
 

@@ -49,7 +49,7 @@ func Painel(d Deps) http.Handler {
 			falhar(w, http.StatusBadRequest, "corpo: {\"on\": true|false}")
 			return
 		}
-		if err := d.Navegador.Executar(n, scriptUltra(p.On)); err != nil {
+		if err := d.Navegador.Ultra(n, p.On); err != nil {
 			falhar(w, http.StatusBadGateway, err.Error())
 			return
 		}
@@ -63,7 +63,7 @@ func Painel(d Deps) http.Handler {
 		}
 		for n := 1; n <= d.Contas; n++ {
 			if d.Unidades.Ativa(n) {
-				_ = d.Navegador.Executar(n, scriptUltra(p.On))
+				_ = d.Navegador.Ultra(n, p.On)
 			}
 		}
 		responder(w, map[string]bool{"ok": true})
@@ -267,14 +267,4 @@ func posicionar(d Deps, l Layout) {
 			_ = d.Navegador.Posicionar(n, pos[n])
 		}
 	}
-}
-
-// scriptUltra liga ou desliga o ULTRA pelo caminho do jogador, como o SetUltraScript do Deck: liga pelo interruptor
-// das Configurações e desliga pelo "Voltar ao jogo" da tela ULTRA; a escolha fica no localStorage do jogo (cfg-ultra).
-func scriptUltra(on bool) string {
-	if on {
-		return ligarUltra
-	}
-	return `(() => { document.querySelector('#ultra-sair')?.click(); localStorage.setItem('cfg-ultra', '0');` +
-		` return !document.documentElement.classList.contains('modo-ultra'); })()`
 }

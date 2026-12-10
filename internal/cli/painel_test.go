@@ -107,7 +107,7 @@ func TestSalvarRecompraGravaOArquivoEMandaNaHoraParaAContaAberta(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), `"buy": 50`) {
 		t.Fatalf("arquivo = %s (%v)", b, err)
 	}
-	if n := len(configuracoes(a.nav.executados[1])); n != 1 {
+	if n := len(a.nav.recompras[1]); n != 1 {
 		t.Fatalf("configure mandado %d vezes, quer 1 na hora", n)
 	}
 }
@@ -145,8 +145,8 @@ func TestUltraDeTodasMandaParaCadaContaAberta(t *testing.T) {
 
 	a.api("POST", "/api/ultra", `{"on":true}`)
 
-	if len(a.nav.executados[1]) != 1 || len(a.nav.executados[3]) != 1 || len(a.nav.executados[2]) != 0 {
-		t.Fatalf("executados = %v", a.nav.executados)
+	if !slices.Equal(a.nav.ultra[1], []bool{true}) || !slices.Equal(a.nav.ultra[3], []bool{true}) || len(a.nav.ultra[2]) != 0 {
+		t.Fatalf("ULTRA pedido = %v", a.nav.ultra)
 	}
 }
 

@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -41,22 +42,49 @@ func (u *unidades) Habilitar(n int) error {
 	return nil
 }
 
-// navegador finge as páginas do jogo: o que cada conta mostra, os scripts mandados a ela e onde fica a janela.
+// navegador finge as páginas do jogo: o que cada conta mostra, o que foi pedido a ela e onde fica a janela.
 type navegador struct {
 	leituras     map[int]cli.Leitura
-	executados   map[int][]string
+	ultra        map[int][]bool
+	ritmos       map[int][]int
+	recompras    map[int][]cli.Recompra
+	pvps         map[int][]cli.Pvp
+	avaliados    map[int][]string
 	janelas      map[int]cli.Retangulo
 	recarregadas []int
 }
 
 func novoNavegador() *navegador {
-	return &navegador{leituras: map[int]cli.Leitura{}, executados: map[int][]string{}, janelas: map[int]cli.Retangulo{}}
+	return &navegador{leituras: map[int]cli.Leitura{}, ultra: map[int][]bool{}, ritmos: map[int][]int{},
+		recompras: map[int][]cli.Recompra{}, pvps: map[int][]cli.Pvp{}, avaliados: map[int][]string{},
+		janelas: map[int]cli.Retangulo{}}
+}
+
+// pedidos conta tudo o que mudou a página da conta (fora ler, recarregar e posicionar).
+func (b *navegador) pedidos(n int) int {
+	return len(b.ultra[n]) + len(b.ritmos[n]) + len(b.recompras[n]) + len(b.pvps[n])
 }
 
 func (b *navegador) Ler(n int) (cli.Leitura, error) { return b.leituras[n], nil }
-func (b *navegador) Executar(n int, js string) error {
-	b.executados[n] = append(b.executados[n], js)
+func (b *navegador) Ultra(n int, on bool) error {
+	b.ultra[n] = append(b.ultra[n], on)
 	return nil
+}
+func (b *navegador) Ritmo(n int, fps, spriteMs int) error {
+	b.ritmos[n] = append(b.ritmos[n], fps)
+	return nil
+}
+func (b *navegador) Recompra(n int, cfg cli.Recompra) error {
+	b.recompras[n] = append(b.recompras[n], cfg)
+	return nil
+}
+func (b *navegador) Pvp(n int, p cli.Pvp) error {
+	b.pvps[n] = append(b.pvps[n], p)
+	return nil
+}
+func (b *navegador) Avaliar(n int, js string) (json.RawMessage, error) {
+	b.avaliados[n] = append(b.avaliados[n], js)
+	return json.RawMessage(`"ok"`), nil
 }
 func (b *navegador) Recarregar(n int) error {
 	b.recarregadas = append(b.recarregadas, n)

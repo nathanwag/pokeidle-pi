@@ -47,9 +47,20 @@ type ultimaLeitura struct {
 	Leitura Leitura   `json:"leitura"`
 }
 
+// Navegador é a página do jogo de cada conta. Tudo o que o vigia e o painel fazem nela passa por aqui, sem
+// JavaScript do lado de cá: o conhecimento do DOM do jogo fica no adapter (sistema.Chromium).
 type Navegador interface {
 	Ler(n int) (Leitura, error)
-	Executar(n int, js string) error
+	// Ultra liga ou desliga o ULTRA pelo caminho do jogador (o interruptor das Configurações, o "Voltar ao jogo").
+	Ultra(n int, on bool) error
+	// Ritmo é o limite de quadros e o intervalo dos sprites do limites.js; vale no quadro seguinte.
+	Ritmo(n int, fps, spriteMs int) error
+	// Recompra configura o recompra.js. Configurar de novo zera a pausa dele depois de falhas.
+	Recompra(n int, cfg Recompra) error
+	// Pvp põe a fila de PvP do pvp.js no estado pedido (a tela e a velocidade antes de entrar na fila).
+	Pvp(n int, p Pvp) error
+	// Avaliar roda JS e devolve o valor: só para diagnóstico (pokeidle eval).
+	Avaliar(n int, js string) (json.RawMessage, error)
 	Recarregar(n int) error
 	Posicionar(n int, r Retangulo) error
 }
@@ -100,22 +111,12 @@ func Run(args []string, d Deps, out io.Writer) int {
 		if !ok {
 			return 2
 		}
-		// Diagnóstico: com um navegador que devolve valor (o Chromium), mostra o resultado.
-		if av, ok := d.Navegador.(interface {
-			Avaliar(n int, js string) (json.RawMessage, error)
-		}); ok {
-			v, err := av.Avaliar(n, args[2])
-			if err != nil {
-				fmt.Fprintf(out, "conta %d: %v\n", n, err)
-				return 1
-			}
-			fmt.Fprintln(out, string(v))
-			return 0
-		}
-		if err := d.Navegador.Executar(n, args[2]); err != nil {
+		v, err := d.Navegador.Avaliar(n, args[2])
+		if err != nil {
 			fmt.Fprintf(out, "conta %d: %v\n", n, err)
 			return 1
 		}
+		fmt.Fprintln(out, string(v))
 		return 0
 	case "watch":
 		if len(args) > 1 && args[1] == "--once" {
@@ -310,7 +311,7 @@ func vigiar(d Deps, store conta.Store, out io.Writer) int {
 			configurarRecompra(d, n, l, &e, out)
 			configurarPvp(d, n, l, &e, out)
 			if l.Ultra == "normal" {
-				if err := d.Navegador.Executar(n, ligarUltra); err != nil {
+				if err := d.Navegador.Ultra(n, true); err != nil {
 					fmt.Fprintf(out, "conta %d: não religou o ULTRA: %v\n", n, err)
 				} else {
 					fmt.Fprintf(out, "conta %d: ULTRA religado pelo interruptor do jogo\n", n)
@@ -406,39 +407,35 @@ func descreverLeitura(l Leitura) string {
 	return s
 }
 
-// ligarUltra é o caminho do jogador (Configurações → interruptor do ULTRA), o mesmo do PokeIdle Deck.
-// window.__pokeidleUltra marca a página: se o jogador sair do ULTRA nela, a sonda lê "saiu" e o vigia não religa.
-const ligarUltra = `(() => { if (document.documentElement.classList.contains('modo-ultra')) return true;` +
-	` window.__pokeidleUltra = 1; document.querySelector('#btn-config')?.click(); document.querySelector('#cfg-ultra')?.click();` +
-	` return document.documentElement.classList.contains('modo-ultra'); })()`
-
-// configurarRecompra manda recompra-N.json ao recompra.js da página. A página recarregada começa sem configuração;
-// fora isso só reenvia quando o arquivo muda, porque configurar de novo zera a pausa da recompra depois de falhas.
+// configurarRecompra manda a recompra-N.json, completada com os valores de fábrica como o painel mostra, ao recompra.js
+// da página. A página recarregada começa sem configuração; fora isso só reenvia quando a configuração muda, porque
+// configurar de novo zera a pausa da recompra depois de falhas.
 func configurarRecompra(d Deps, n int, l Leitura, e *conta.Estado, out io.Writer) {
-	b, err := os.ReadFile(filepath.Join(d.Dir, fmt.Sprintf("recompra-%d.json", n)))
-	if errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(arquivoRecompra(d, n)); errors.Is(err, os.ErrNotExist) {
 		return
 	}
+	cfg, err := lerRecompra(d, n)
 	if err != nil {
-		fmt.Fprintf(out, "conta %d: recompra ilegível: %v\n", n, err)
+		fmt.Fprintf(out, "conta %d: recompra-%d.json ilegível: %v\n", n, n, err)
 		return
 	}
-	if !json.Valid(b) {
-		fmt.Fprintf(out, "conta %d: recompra-%d.json não é JSON válido\n", n, n)
+	m := marca(cfg)
+	if l.RecompraConfigurada && m == e.RecompraEnviada {
 		return
 	}
-	soma := sha256.Sum256(b)
-	marca := hex.EncodeToString(soma[:8])
-	if l.RecompraConfigurada && marca == e.RecompraEnviada {
-		return
-	}
-	js := "window.__deckRecompra ? window.__deckRecompra.configure(" + string(b) + ") : false"
-	if err := d.Navegador.Executar(n, js); err != nil {
+	if err := d.Navegador.Recompra(n, cfg); err != nil {
 		fmt.Fprintf(out, "conta %d: recompra não configurada: %v\n", n, err)
 		return
 	}
-	e.RecompraEnviada = marca
+	e.RecompraEnviada = m
 	fmt.Fprintf(out, "conta %d: recompra configurada\n", n)
+}
+
+// marca identifica a configuração mandada à página (os 8 primeiros bytes do SHA-256 do JSON).
+func marca(v any) string {
+	b, _ := json.Marshal(v)
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:8])
 }
 
 // esperar deixa a conta parada até o operador liberar: fecha o navegador para não disputar a sessão.

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/nathanwag/pokeidle-server/internal/cli"
 )
 
 // cdpFalso faz o papel da página da conta: responde a todo comando e repassa as expressões avaliadas.
@@ -77,5 +79,23 @@ func TestPonteInformaAContaAPaginaQueNavegou(t *testing.T) {
 		case <-prazo:
 			t.Fatal("a página nova não ficou sabendo que é a Conta 3")
 		}
+	}
+}
+
+func TestRecompraChegaInteiraAoRecompraJs(t *testing.T) {
+	porta, cmds := cdpFalso(t, nil)
+	cfg := cli.Recompra{On: true, Balls: cli.RegraCompra{On: true, ID: 4, Buy: 50, Below: 20}, GoldFloor: 10_000}
+
+	if err := (Chromium{PortaBase: porta - 1}).Recompra(1, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	m := <-cmds
+	expr, _ := m["params"].(map[string]any)["expression"].(string)
+	_, depois, _ := strings.Cut(expr, ".configure(")
+	arg, _, achou := strings.Cut(depois, ") : false")
+	var recebida cli.Recompra
+	if !achou || json.Unmarshal([]byte(arg), &recebida) != nil || recebida != cfg {
+		t.Fatalf("a página recebeu %q, quer configure(%+v)", expr, cfg)
 	}
 }

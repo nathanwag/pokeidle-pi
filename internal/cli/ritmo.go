@@ -28,8 +28,7 @@ func ajustarRitmo(d Deps, n int, l Leitura, out io.Writer) {
 	if !ok || int(l.Fps) == fps {
 		return
 	}
-	js := fmt.Sprintf("window.__deckFps = %d; window.__deckSpriteMs = %d; true", fps, sprite)
-	if err := d.Navegador.Executar(n, js); err != nil {
+	if err := d.Navegador.Ritmo(n, fps, sprite); err != nil {
 		fmt.Fprintf(out, "conta %d: ritmo não mudou: %v\n", n, err)
 		return
 	}

@@ -141,7 +141,7 @@ O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas
 
 ## Desenvolvimento
 
-Go 1.27, sem CGO, compilado no PC para `linux/arm64`. A CLI (`internal/cli`) é testada de ponta a ponta com o systemd e o navegador falsos (`go test ./...`): acionamento repetido, espera por sessão tomada ou login, pausa, recompra, PvP, ULTRA, recarga, layout e ritmo. Os adaptadores reais ficam em `internal/sistema` (systemd, CDP e o socket do VNC); a página do fundo do deck, em `internal/ui`.
+Go 1.27, sem CGO, compilado no PC para `linux/arm64`. A CLI (`internal/cli`) é testada de ponta a ponta com o systemd e o navegador falsos (`go test ./...`): acionamento repetido, espera por sessão tomada ou login, pausa, recompra, PvP, ULTRA, recarga, layout e ritmo. Os adaptadores reais ficam em `internal/sistema` (systemd, CDP e o socket do VNC); todo o JavaScript que mexe no jogo fica em `internal/sistema/jogo.go`, e a CLI só pede operações (ler, ULTRA, ritmo, recompra, PvP); a página do fundo do deck, em `internal/ui`.
 
 ## Créditos
 

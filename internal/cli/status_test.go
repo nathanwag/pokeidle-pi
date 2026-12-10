@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestEvalRodaOScriptNaPaginaDaConta(t *testing.T) {
 
 	a.rodar("eval", "1", "document.title")
 
-	if len(a.nav.executados[1]) != 1 || a.nav.executados[1][0] != "document.title" {
-		t.Fatalf("executados = %q", a.nav.executados[1])
+	if !slices.Equal(a.nav.avaliados[1], []string{"document.title"}) {
+		t.Fatalf("avaliados = %q", a.nav.avaliados[1])
 	}
 }

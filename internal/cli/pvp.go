@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,12 +34,6 @@ func (p Pvp) normalizado() Pvp {
 	return p
 }
 
-// scriptPvp é o SetScript do Deck: a tela e a velocidade primeiro, para a 1ª volta ligada já usar a tela.
-func (p Pvp) script() string {
-	cfg, _ := json.Marshal(map[string]any{"tela": p.Tela, "vel": p.Vel})
-	return fmt.Sprintf("window.__deckPvp ? ((window.__deckPvp.config && window.__deckPvp.config(%s)), window.__deckPvp.set(%t)) : false", cfg, p.On)
-}
-
 func arquivoPvp(d Deps, n int) string { return filepath.Join(d.Dir, fmt.Sprintf("pvp-%d.json", n)) }
 
 func lerPvp(d Deps, n int) (Pvp, bool, error) {
@@ -59,12 +51,6 @@ func lerPvp(d Deps, n int) (Pvp, bool, error) {
 	return p.normalizado(), true, nil
 }
 
-func marcaPvp(p Pvp) string {
-	b, _ := json.Marshal(p)
-	s := sha256.Sum256(b)
-	return hex.EncodeToString(s[:8])
-}
-
 // configurarPvp põe a página no estado do pvp-N.json. A página recarregada começa fora da fila; fora isso só manda
 // quando a configuração muda.
 func configurarPvp(d Deps, n int, l Leitura, e *conta.Estado, out io.Writer) {
@@ -76,11 +62,11 @@ func configurarPvp(d Deps, n int, l Leitura, e *conta.Estado, out io.Writer) {
 	if !existe {
 		return
 	}
-	marca := marcaPvp(p)
+	marca := marca(p)
 	if l.PvpLigado == p.On && marca == e.PvpEnviado {
 		return
 	}
-	if err := d.Navegador.Executar(n, p.script()); err != nil {
+	if err := d.Navegador.Pvp(n, p); err != nil {
 		fmt.Fprintf(out, "conta %d: fila de PvP não configurada: %v\n", n, err)
 		return
 	}
@@ -114,8 +100,8 @@ func rotasPvp(m *http.ServeMux, d Deps, store conta.Store) {
 			return
 		}
 		if d.Unidades.Ativa(n) {
-			if err := d.Navegador.Executar(n, p.script()); err == nil {
-				_ = mudar(store, n, func(e *conta.Estado) { e.PvpEnviado = marcaPvp(p) })
+			if err := d.Navegador.Pvp(n, p); err == nil {
+				_ = mudar(store, n, func(e *conta.Estado) { e.PvpEnviado = marca(p) })
 			}
 		}
 		responder(w, p)

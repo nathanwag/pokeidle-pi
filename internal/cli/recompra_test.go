@@ -3,6 +3,7 @@ package cli_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,16 +20,6 @@ func (a *ambiente) gravarRecompra(n int, json string) {
 	}
 }
 
-func configuracoes(scripts []string) []string {
-	var r []string
-	for _, js := range scripts {
-		if strings.Contains(js, "__deckRecompra.configure(") {
-			r = append(r, js)
-		}
-	}
-	return r
-}
-
 func TestPaginaSemRecompraConfiguradaRecebeAConfiguracaoDaConta(t *testing.T) {
 	a := novoAmbiente(t, 1)
 	a.u.ativas[1] = true
@@ -37,9 +28,9 @@ func TestPaginaSemRecompraConfiguradaRecebeAConfiguracaoDaConta(t *testing.T) {
 
 	a.rodar("watch", "--once")
 
-	enviadas := configuracoes(a.nav.executados[1])
-	if len(enviadas) != 1 || !strings.Contains(enviadas[0], `"buy":50`) {
-		t.Fatalf("configurações enviadas = %q, quer uma com o arquivo da conta", enviadas)
+	enviadas := a.nav.recompras[1]
+	if len(enviadas) != 1 || enviadas[0].Balls.Buy != 50 {
+		t.Fatalf("configurações enviadas = %+v, quer uma com o arquivo da conta", enviadas)
 	}
 }
 
@@ -55,7 +46,7 @@ func TestRecompraJaConfiguradaNaoEReenviadaACadaPassada(t *testing.T) {
 	a.rodar("watch", "--once")
 	a.rodar("watch", "--once")
 
-	if n := len(configuracoes(a.nav.executados[1])); n != 1 {
+	if n := len(a.nav.recompras[1]); n != 1 {
 		t.Fatalf("configure mandado %d vezes, quer 1", n)
 	}
 }
@@ -71,9 +62,9 @@ func TestArquivoDeRecompraAlteradoEReenviado(t *testing.T) {
 	a.gravarRecompra(1, strings.Replace(recompraPequena, `"buy":50`, `"buy":80`, 1))
 	a.rodar("watch", "--once")
 
-	enviadas := configuracoes(a.nav.executados[1])
-	if len(enviadas) != 2 || !strings.Contains(enviadas[1], `"buy":80`) {
-		t.Fatalf("configurações enviadas = %q, quer a nova depois da mudança", enviadas)
+	enviadas := a.nav.recompras[1]
+	if len(enviadas) != 2 || enviadas[1].Balls.Buy != 80 {
+		t.Fatalf("configurações enviadas = %+v, quer a nova depois da mudança", enviadas)
 	}
 }
 
@@ -89,7 +80,7 @@ func TestPaginaRecarregadaRecebeAConfiguracaoDeNovo(t *testing.T) {
 	a.nav.leituras[1] = cli.Leitura{NoJogo: true, RecompraConfigurada: false}
 	a.rodar("watch", "--once")
 
-	if n := len(configuracoes(a.nav.executados[1])); n != 2 {
+	if n := len(a.nav.recompras[1]); n != 2 {
 		t.Fatalf("configure mandado %d vezes, quer 2 (a página nova começa sem configuração)", n)
 	}
 }
@@ -101,7 +92,7 @@ func TestContaSemArquivoDeRecompraNaoCompraNada(t *testing.T) {
 
 	a.rodar("watch", "--once")
 
-	if n := len(configuracoes(a.nav.executados[1])); n != 0 {
+	if n := len(a.nav.recompras[1]); n != 0 {
 		t.Fatalf("configure mandado %d vezes sem arquivo da conta", n)
 	}
 }
@@ -113,12 +104,8 @@ func TestUltraDesligadoNoJogoEReligadoPeloControleDoJogo(t *testing.T) {
 
 	a.rodar("watch", "--once")
 
-	var ligou bool
-	for _, js := range a.nav.executados[1] {
-		ligou = ligou || strings.Contains(js, "#cfg-ultra")
-	}
-	if !ligou {
-		t.Fatalf("scripts = %q: quer o clique no interruptor do ULTRA do jogo", a.nav.executados[1])
+	if !slices.Equal(a.nav.ultra[1], []bool{true}) {
+		t.Fatalf("ULTRA pedido = %v: quer ligar pelo interruptor do jogo", a.nav.ultra[1])
 	}
 }
 
@@ -129,7 +116,22 @@ func TestUltraLigadoNaoMexe(t *testing.T) {
 
 	a.rodar("watch", "--once")
 
-	if len(a.nav.executados[1]) != 0 {
-		t.Fatalf("scripts = %q, quer nenhum", a.nav.executados[1])
+	if n := a.nav.pedidos(1); n != 0 {
+		t.Fatalf("%d pedidos à página, quer nenhum", n)
+	}
+}
+
+// O arquivo escrito à mão sem ouro mínimo não pode chegar à página sem piso: ela recebe o que o painel mostra.
+func TestRecompraSemOuroMinimoNoArquivoVaiComOPisoDeFabrica(t *testing.T) {
+	a := novoAmbiente(t, 1)
+	a.u.ativas[1] = true
+	a.gravarRecompra(1, `{"on":true,"balls":{"on":true,"id":1,"buy":50,"below":20}}`)
+	a.nav.leituras[1] = cli.Leitura{NoJogo: true}
+
+	a.rodar("watch", "--once")
+
+	enviadas := a.nav.recompras[1]
+	if len(enviadas) != 1 || enviadas[0].GoldFloor != 10_000 || !enviadas[0].On {
+		t.Fatalf("configurações enviadas = %+v, quer a ligada com o ouro mínimo de fábrica (10.000)", enviadas)
 	}
 }
