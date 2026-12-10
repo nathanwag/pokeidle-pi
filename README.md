@@ -128,8 +128,8 @@ flowchart LR
 - **Tela:** o Xvnc não abre porta de rede; o VNC é um socket Unix do usuário `usuario`, alcançado só pelo túnel SSH. O openbox deixa o jogo e o fundo sem moldura, e o fundo maximizado e sempre atrás.
 - **Contas:** `deploy/chromium-conta` abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, em português, com zoom de 80%, as flags que mantêm o jogo no ritmo com a janela tapada e a porta de depuração em 127.0.0.1.
 - **Extensão `deck`:** o cabeçalho (`deck-ui.js`) e, copiados do Deck, a recompra (`recompra.js`), a fila de PvP (`pvp.js`) e os limites de quadros e sprites (`limites.js`). O cabeçalho avisa ao jogo a altura sem ele, e o jogo se escala para caber sem barra de rolagem. Os botões falam com o painel por um binding do CDP, sem rede.
-- **Painel:** `pokeidle serve` junta a API do fundo do deck, a ponte com os cabeçalhos, o vigia de 1 minuto e o ritmo pelo visualizador (lido em `/proc/net/unix` a cada 3 s).
-- **Estado:** em `~/data/pokeidle`: um JSON por conta (pausa, espera, o que já foi enviado), a última leitura de cada página, `recompra-N.json`, `pvp-N.json`, o layout e o tamanho da tela.
+- **Painel:** `pokeidle serve` junta a API do fundo do deck, a ponte com os cabeçalhos, o vigia de 1 minuto e o ritmo pelo visualizador (lido em `/proc/net/unix` a cada 3 s). O estado das units vem de um `systemctl show` só para as 4 contas e vale 2 s (ligar ou desligar descarta na hora).
+- **Estado:** em `~/data/pokeidle`: um JSON por conta (pausa, espera, o que já foi enviado; o vigia grava só o que a passada dele mudou, para não desfazer um ⏻ dado no meio), a última leitura de cada página, `recompra-N.json`, `pvp-N.json`, o layout e o tamanho da tela.
 
 O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas abertas (`sudo systemctl restart pokeidle@N`); a caça continua no servidor enquanto isso.
 

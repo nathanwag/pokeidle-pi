@@ -24,7 +24,7 @@ func main() {
 		dir = filepath.Join(casa, "data", "pokeidle")
 	}
 	chromium := sistema.Chromium{PortaBase: 9220}
-	d := cli.Deps{Dir: dir, Contas: 4, Unidades: sistema.Systemd{}, Navegador: chromium, Agora: time.Now,
+	d := cli.Deps{Dir: dir, Contas: 4, Unidades: &sistema.Systemd{Contas: 4}, Navegador: chromium, Agora: time.Now,
 		Visualizador: sistema.VisualizadorConectado}
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
 		serve(d, chromium)
