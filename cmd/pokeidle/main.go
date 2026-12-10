@@ -6,10 +6,8 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/nathanwag/pokeidle-server/internal/cli"
@@ -41,15 +39,9 @@ func serve(d cli.Deps, chromium sistema.Chromium) {
 	mux.Handle("/api/", painel)
 	mux.Handle("/", http.FileServerFS(ui.Arquivos))
 
-	atender := func(metodo, caminho, corpo string) (int, string) {
-		req := httptest.NewRequest(metodo, caminho, strings.NewReader(corpo))
-		rec := httptest.NewRecorder()
-		painel.ServeHTTP(rec, req)
-		return rec.Code, rec.Body.String()
-	}
 	ctx := context.Background()
 	for n := 1; n <= d.Contas; n++ {
-		go chromium.Ponte(ctx, n, atender)
+		go chromium.Ponte(ctx, n, cli.AtenderPagina(painel, n))
 	}
 	// O visualizador conectou ou saiu: o ritmo das contas muda na hora (o vigia confere de novo a cada minuto).
 	go func() {

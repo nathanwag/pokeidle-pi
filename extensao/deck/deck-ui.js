@@ -19,7 +19,8 @@
     });
   }
 
-  // A ponte: pedido com id, resposta em __deckResposta(id, status, corpo).
+  // A ponte: pedido com id, resposta em __deckResposta(id, status, corpo). A página pede só a ação ("recarregar",
+  // "recompra"): a ponte já sabe de qual conta ela é. O window.__deckConta é só para mostrar o nome.
   let seq = 0;
   const esperando = new Map();
   window.__deckResposta = (id, status, corpo) => {
@@ -31,11 +32,11 @@
     if (status >= 200 && status < 300) p.ok(dados);
     else p.falha(new Error(dados?.erro || `erro ${status}`));
   };
-  const api = (metodo, caminho, corpo) => new Promise((ok, falha) => {
+  const api = (metodo, acao, corpo) => new Promise((ok, falha) => {
     if (typeof window.__deckChamar !== 'function') return falha(new Error('sem conexão com o servidor (pokeidle-painel)'));
     const id = ++seq;
     esperando.set(id, { ok, falha });
-    window.__deckChamar(JSON.stringify({ id, metodo, caminho, corpo: corpo == null ? '' : JSON.stringify(corpo) }));
+    window.__deckChamar(JSON.stringify({ id, metodo, acao, corpo: corpo == null ? '' : JSON.stringify(corpo) }));
     setTimeout(() => { if (esperando.delete(id)) falha(new Error('o servidor não respondeu')); }, 20000);
   });
   window.__deckPronto = () => atualizar();
@@ -164,12 +165,12 @@
     const m = Math.floor(ms / 60000);
     return m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
   };
+  const nomeConta = () => (window.__deckConta ? `Conta ${window.__deckConta}` : 'conta');
   const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('pt-BR');
 
   function atualizar() {
     ajustar();
-    const n = window.__deckConta;
-    $('.nome').textContent = n ? `Conta ${n}` : 'Conta';
+    $('.nome').textContent = nomeConta().replace(/^c/, 'C');
     $('.tempo').textContent = fmtTempo(performance.now());
     let tom = '', aviso = '';
     if (vis('#sessao-tomada')) { tom = 'bad'; aviso = 'conta aberta em outro lugar'; }
@@ -235,9 +236,8 @@
   raiz.addEventListener('contextmenu', async (e) => {
     if (!e.target.closest('[data-acao=pvp]')) return;
     e.preventDefault();
-    const n = window.__deckConta;
     let cfg;
-    try { cfg = await api('GET', `/api/contas/${n}/pvp`); } catch (err) { avisar(err.message); return; }
+    try { cfg = await api('GET', 'pvp'); } catch (err) { avisar(err.message); return; }
     const op = (campo, valor, texto) => `<button data-campo="${campo}" data-valor="${valor}" class="${cfg[campo] === valor ? 'sel' : ''}">${texto}</button>`;
     menu.innerHTML = '<div class="sec">Tela da batalha</div>' + op('tela', 'off', 'Escondida (o jogo só avisa o resultado)')
       + op('tela', 'mini', 'Minimizada (a janelinha do canto)') + op('tela', 'completa', 'Mostrada (o replay na tela)')
@@ -247,7 +247,7 @@
       const b = ev.target.closest('[data-campo]');
       if (!b) return;
       const v = b.dataset.campo === 'vel' ? Number(b.dataset.valor) : b.dataset.valor;
-      try { await api('PUT', `/api/contas/${n}/pvp`, { ...cfg, [b.dataset.campo]: v }); } catch (err) { avisar(err.message); }
+      try { await api('PUT', 'pvp', { ...cfg, [b.dataset.campo]: v }); } catch (err) { avisar(err.message); }
       menu.hidden = true;
     };
   });
@@ -256,20 +256,19 @@
   raiz.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-acao]');
     if (!b) return;
-    const n = window.__deckConta;
     try {
       if (b.dataset.acao === 'power') {
-        if (await confirmar(`Desligar a Conta ${n}?`, 'O navegador dela fecha e o quadro fica vazio, com o ⏻ para iniciar de novo. A meia-noite não reabre conta desligada.', 'Desligar'))
-          await api('POST', `/api/contas/${n}/desligar`);
+        if (await confirmar(`Desligar a ${nomeConta()}?`, 'O navegador dela fecha e o quadro fica vazio, com o ⏻ para iniciar de novo. A meia-noite não reabre conta desligada.', 'Desligar'))
+          await api('POST', 'desligar');
       } else if (b.dataset.acao === 'reload') {
-        await api('POST', `/api/contas/${n}/recarregar`);
+        await api('POST', 'recarregar');
       } else if (b.dataset.acao === 'ultra') {
-        await api('POST', `/api/contas/${n}/ultra`, { on: !ultraLigado() });
+        await api('POST', 'ultra', { on: !ultraLigado() });
       } else if (b.dataset.acao === 'cart') {
-        abrirRecompra(n);
+        abrirRecompra();
       } else if (b.dataset.acao === 'pvp') {
-        const cfg = await api('GET', `/api/contas/${n}/pvp`);
-        await api('PUT', `/api/contas/${n}/pvp`, { ...cfg, on: !cfg.on });
+        const cfg = await api('GET', 'pvp');
+        await api('PUT', 'pvp', { ...cfg, on: !cfg.on });
       } else if (b.dataset.acao === 'voto') {
         if (voto?.url) window.open(voto.url, '_blank');
         setTimeout(consultarVoto, 60000);
@@ -308,11 +307,7 @@
   // Duplo clique no cabeçalho amplia a conta (ou volta para a grade), como no Deck.
   raiz.addEventListener('dblclick', async (e) => {
     if (e.target.closest('button') || !e.target.closest('.barra')) return;
-    const n = window.__deckConta;
-    try {
-      const l = await api('GET', '/api/layout');
-      await api('POST', '/api/layout', l.modo === 'ampliada' && l.conta === n ? { modo: 'grade' } : { modo: 'ampliada', conta: n });
-    } catch (err) { avisar(err.message); }
+    try { await api('POST', 'ampliar'); } catch (err) { avisar(err.message); }
   });
 
   // A janela de recompra do Deck (RestockWindow.cs): Pokébola e Revives lado a lado, Poções embaixo, ouro mínimo e o
@@ -320,9 +315,9 @@
   let janela = null;
   const BOLAS = [[1, 'Poke Ball'], [2, 'Great Ball'], [3, 'Super Ball'], [4, 'Ultra Ball']];
 
-  async function abrirRecompra(n) {
+  async function abrirRecompra() {
     let cfg;
-    try { cfg = await api('GET', `/api/contas/${n}/recompra`); } catch (err) { avisar(err.message); return; }
+    try { cfg = await api('GET', 'recompra'); } catch (err) { avisar(err.message); return; }
     const fundo = document.createElement('div');
     fundo.className = 'fundo';
     fundo.innerHTML = `
@@ -330,7 +325,7 @@
         <div class="topo">
           <label class="sw forte"><input type="checkbox" data-c="on">Recompra ligada</label>
           <span class="pill" data-v="estado">desligada</span>
-          <span class="espaco"></span><span class="mudo titulo">Recompra · Conta ${n}</span>
+          <span class="espaco"></span><span class="mudo titulo">Recompra · ${nomeConta()}</span>
         </div>
         <div class="corpo">
           <div class="card">
@@ -381,7 +376,7 @@
       clearTimeout(timer);
       timer = setTimeout(async () => {
         try {
-          cfg = await api('PUT', `/api/contas/${n}/recompra`, cfg);
+          cfg = await api('PUT', 'recompra', cfg);
           q('[data-v=salvo]').textContent = 'Vale na hora, sem salvar. ✓ aplicado';
           q('[data-v=salvo]').className = '';
         } catch (err) {

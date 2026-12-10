@@ -80,8 +80,9 @@ func (c Chromium) comSessao(n int, f func(context.Context, *sessao) error) error
 
 // Ponte mantém uma sessão aberta com a página da conta para os botões do cabeçalho dentro do jogo: a página chama
 // window.__deckChamar(json) (um binding do CDP, sem rede) e recebe a resposta em window.__deckResposta. A
-// página também fica sabendo qual conta ela é (window.__deckConta). Se a janela fecha, tenta de novo a cada 5 s.
-func (c Chromium) Ponte(ctx context.Context, n int, atender func(metodo, caminho, corpo string) (int, string)) {
+// página pede só a ação; a conta é a desta ponte. O window.__deckConta serve só para o cabeçalho mostrar o nome. Se a
+// janela fecha, tenta de novo a cada 5 s.
+func (c Chromium) Ponte(ctx context.Context, n int, atender func(metodo, acao, corpo string) (int, string)) {
 	for ctx.Err() == nil {
 		if err := c.ponte(ctx, n, atender); err != nil && ctx.Err() == nil {
 			select {
@@ -92,7 +93,7 @@ func (c Chromium) Ponte(ctx context.Context, n int, atender func(metodo, caminho
 	}
 }
 
-func (c Chromium) ponte(ctx context.Context, n int, atender func(metodo, caminho, corpo string) (int, string)) error {
+func (c Chromium) ponte(ctx context.Context, n int, atender func(metodo, acao, corpo string) (int, string)) error {
 	abrir, cancel := context.WithTimeout(ctx, 15*time.Second)
 	s, err := c.abrir(abrir, n)
 	cancel()
@@ -121,7 +122,7 @@ func (c Chromium) ponte(ctx context.Context, n int, atender func(metodo, caminho
 		}
 		if ev.Method == "Runtime.executionContextCreated" {
 			// Documento novo na aba (o jogo redireciona e recarrega): o addScriptToEvaluateOnNewDocument nem sempre
-			// chega a ele, e sem o __deckConta os botões do cabeçalho pedem /api/contas/undefined.
+			// chega a ele, e sem o __deckConta o cabeçalho fica sem o nome da conta.
 			var c struct {
 				Context struct {
 					ID      int `json:"id"`
@@ -146,15 +147,15 @@ func (c Chromium) ponte(ctx context.Context, n int, atender func(metodo, caminho
 			continue
 		}
 		var p struct {
-			ID      int    `json:"id"`
-			Metodo  string `json:"metodo"`
-			Caminho string `json:"caminho"`
-			Corpo   string `json:"corpo"`
+			ID     int    `json:"id"`
+			Metodo string `json:"metodo"`
+			Acao   string `json:"acao"`
+			Corpo  string `json:"corpo"`
 		}
-		if json.Unmarshal([]byte(b.Payload), &p) != nil || !strings.HasPrefix(p.Caminho, "/api/") {
+		if json.Unmarshal([]byte(b.Payload), &p) != nil {
 			continue
 		}
-		code, corpo := atender(p.Metodo, p.Caminho, p.Corpo)
+		code, corpo := atender(p.Metodo, p.Acao, p.Corpo)
 		resposta, _ := json.Marshal(corpo)
 		js := fmt.Sprintf("window.__deckResposta?.(%d, %d, %s)", p.ID, code, resposta)
 		if err := s.enviar(ctx, "Runtime.evaluate", map[string]any{"expression": js}); err != nil {

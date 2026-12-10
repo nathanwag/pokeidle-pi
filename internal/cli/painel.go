@@ -116,18 +116,28 @@ func Painel(d Deps) http.Handler {
 		}
 		responder(w, t)
 	})
+	// Duplo clique no cabeçalho: amplia a conta, ou volta para a grade se ela já está ampliada (como no Deck).
+	m.HandleFunc("POST /api/contas/{n}/ampliar", comConta(d, func(w http.ResponseWriter, r *http.Request, n int) {
+		l := Layout{Modo: "ampliada", Conta: n}
+		if atual := lerLayout(d); atual.Modo == "ampliada" && atual.Conta == n {
+			l = Layout{Modo: "grade"}
+		}
+		if err := gravarLayout(d, l); err != nil {
+			falhar(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		responder(w, l)
+	}))
 	m.HandleFunc("POST /api/layout", func(w http.ResponseWriter, r *http.Request) {
 		var l Layout
 		if json.NewDecoder(r.Body).Decode(&l) != nil || (l.Modo != "grade" && l.Modo != "colunas" && l.Modo != "ampliada") {
 			falhar(w, http.StatusBadRequest, "layout: grade, colunas ou ampliada (com conta)")
 			return
 		}
-		b, _ := json.Marshal(l)
-		if err := os.WriteFile(filepath.Join(d.Dir, "layout.json"), b, 0o644); err != nil {
+		if err := gravarLayout(d, l); err != nil {
 			falhar(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		posicionar(d, l)
 		responder(w, l)
 	})
 	return m
@@ -258,6 +268,16 @@ func lerLayout(d Deps) Layout {
 		_ = json.Unmarshal(b, &l)
 	}
 	return l
+}
+
+// gravarLayout guarda o layout e põe as janelas abertas no lugar dele.
+func gravarLayout(d Deps, l Layout) error {
+	b, _ := json.Marshal(l)
+	if err := os.WriteFile(filepath.Join(d.Dir, "layout.json"), b, 0o644); err != nil {
+		return err
+	}
+	posicionar(d, l)
+	return nil
 }
 
 func posicionar(d Deps, l Layout) {
