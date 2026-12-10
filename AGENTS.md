@@ -16,3 +16,9 @@ As 4 contas do pokeidle.io caçando 24 h no servidor de casa (skill `homelab`), 
 - A experiência deve continuar igual à do Deck (quadros, cores, janela de recompra); lives (Twitch/Kick) ficaram de fora por decisão do usuário.
 - Recompra gasta ouro de verdade: mudança na lógica dela começa por teste.
 - O PokeIdle Deck foi desinstalado do PC em 2026-12-02; para voltar, é download novo com conferência do hash.
+
+## Arquitetura (decidido em 2026-12-10)
+
+- O `cli.Navegador` fala em operações do jogo (ler, ULTRA, ritmo, recompra, PvP); JavaScript que mexe no jogo só em `internal/sistema/jogo.go`. O cabeçalho dentro do jogo pede só a ação e a ponte da conta resolve qual é (`cli.AtenderPagina`).
+- Não unificar recompra e PvP num mecanismo genérico de configuração: depois do item acima sobram duas funções curtas com regras de reenvio diferentes de propósito, e o genérico seria mais raso que elas.
+- Não quebrar a passada do vigia (`vigiar`) em decisão pura + efeitos enquanto ela não ganhar regras novas: os testes pela CLI já cobrem, e os bugs prováveis ficam nos efeitos.
