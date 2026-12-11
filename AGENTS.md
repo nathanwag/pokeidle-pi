@@ -3,7 +3,7 @@
 As 4 contas do pokeidle.io caçando 24 h no servidor de casa (skill `homelab`), com a cara e as funções do PokeIdle Deck (recompra, PvP, voto, ULTRA). O `README.md` é a documentação completa: uso, comandos no servidor, arquitetura e cuidados. Leia a seção que toca o que vai mudar.
 
 - `DESIGN.md`: cores, medidas e componentes da tela (fundo do deck, cabeçalho, janelas) e as decisões visuais. Leia antes de mudar qualquer coisa visível.
-- `.agents/STATE.md`: o que está em andamento ou pendente. Existe sempre, mesmo sem nada pendente (decisão do usuário, 2026-12-11).
+- `.agents/STATE.md`: o que está em andamento ou pendente (skill `checkpoint`).
 
 ## Desenvolvimento
 
