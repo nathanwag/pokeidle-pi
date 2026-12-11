@@ -29,7 +29,7 @@ A cada minuto o vigia lê a página de cada conta aberta e:
 - **"Conta aberta em outro lugar"** → põe a conta em espera e fecha o navegador, para não brigar com a outra sessão;
 - **tela de login** em duas leituras seguidas → em espera, sem tentar de novo em laço;
 - **jogo preso na abertura** → recarrega, esperando cada vez mais entre as tentativas (até 5 min), como o Deck;
-- **conta que entrou sem ULTRA** → liga uma vez por carregamento (se você sair do ULTRA para trocar a hunt, ele não te puxa de volta);
+- **conta que entrou sem ULTRA** → liga uma vez por carregamento (se você sair do ULTRA, pelo jogo ou pelo ⚡, para trocar a hunt, ele não te puxa de volta até a página recarregar);
 - **recompra e PvP** → manda a configuração quando a página carrega ou quando ela muda;
 - **janela fora do lugar** → devolve ao quadro dela.
 

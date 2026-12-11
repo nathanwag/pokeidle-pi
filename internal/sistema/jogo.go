@@ -10,13 +10,16 @@ import (
 // Tudo o que o painel e o vigia sabem do DOM do jogo (app.html) e das peças do Deck na página (recompra.js, pvp.js,
 // limites.js) está neste arquivo. O cabeçalho (extensao/deck/deck-ui.js) repete os seletores da sonda.
 
-// sonda lê a página sem mexer nela: o modal #sessao-tomada, o #login dentro do #portal e o #app. O ULTRA vem como no
-// PokeIdle Deck; "saiu" é o ULTRA que o vigia já religou nesta página e o jogador desligou (para trocar a hunt, por
-// exemplo): o vigia só religa uma vez por carregamento.
+// sonda lê a página sem mexer no jogo: o modal #sessao-tomada, o #login dentro do #portal e o #app. O ULTRA vem como no
+// PokeIdle Deck; "saiu" é a página que já esteve no ULTRA (ligado pelo vigia ou pelo próprio jogo, visto pela sonda) e
+// saiu dele, pelo jogo ou pelo ⚡ (para trocar a hunt, por exemplo): o vigia só religa uma vez por carregamento. A marca
+// window.__pokeidleUltra é a única escrita da sonda e some quando a página recarrega.
 const sonda = `(() => {
   const vis = (s) => { const el = document.querySelector(s); return !!el && !el.classList.contains('hidden'); };
   const r = window.__deckRecompra ? window.__deckRecompra.summary() : null;
-  const ultra = document.documentElement.classList.contains('modo-ultra') ? 'ligado'
+  const ligado = document.documentElement.classList.contains('modo-ultra');
+  if (ligado) window.__pokeidleUltra = 1;
+  const ultra = ligado ? 'ligado'
     : window.__pokeidleUltra ? 'saiu'
     : localStorage.getItem('cfg-ultra') === '1' ? 'escolhido'
     : vis('#app') ? 'normal' : 'fora';
@@ -49,14 +52,14 @@ func (c Chromium) executar(n int, js string) error {
 
 // Ultra segue o caminho do jogador, como o SetUltraScript do Deck: liga pelo interruptor das Configurações e
 // desliga pelo "Voltar ao jogo" da tela ULTRA; a escolha fica no localStorage do jogo (cfg-ultra).
-// window.__pokeidleUltra marca a página que o vigia ligou: se o jogador sair do ULTRA nela, a sonda lê "saiu" e o
-// vigia não religa. Só marca se ligou: o interruptor fora da tela fica para a próxima passada.
+// window.__pokeidleUltra marca a página que já esteve no ULTRA ou que o jogador tirou dele: a sonda passa a ler "saiu" e
+// o vigia não religa. Ligar só marca se ligou: o interruptor fora da tela fica para a próxima passada.
 func (c Chromium) Ultra(n int, on bool) error {
 	js := `(() => { const ligado = () => document.documentElement.classList.contains('modo-ultra'); if (ligado()) return true;` +
 		` document.querySelector('#btn-config')?.click(); document.querySelector('#cfg-ultra')?.click();` +
 		` if (ligado()) window.__pokeidleUltra = 1; return ligado(); })()`
 	if !on {
-		js = `(() => { document.querySelector('#ultra-sair')?.click(); localStorage.setItem('cfg-ultra', '0');` +
+		js = `(() => { window.__pokeidleUltra = 1; document.querySelector('#ultra-sair')?.click(); localStorage.setItem('cfg-ultra', '0');` +
 			` return !document.documentElement.classList.contains('modo-ultra'); })()`
 	}
 	return c.executar(n, js)
