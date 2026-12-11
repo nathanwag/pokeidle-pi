@@ -255,3 +255,4 @@ Cantos suaves e pequenos: 6 px em botões e campos, 8 px em cards, menus e no �
 - **2026-12-02** — Fonte Inter instalada no servidor (`fonts-inter`) no lugar da Segoe UI do Windows; o jogo se escala pela altura sem o cabeçalho, sem barra de rolagem.
 - **2026-12-02** — Imagem do visualizador na qualidade máxima e 30 quadros/s com ele aberto; 15 (os do Deck) sem ninguém olhando.
 - **2026-12-04** — Lives (Twitch/Kick) do Deck ficam de fora (data em que a decisão foi registrada no `AGENTS.md`).
+- **2026-12-11** — O projeto se chama PokeIdle Server e não cita o modelo do servidor em lugar nenhum: decisão do usuário ao tornar o repositório público.
