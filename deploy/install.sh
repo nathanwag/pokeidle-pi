@@ -1,6 +1,6 @@
 #!/bin/sh
 # Roda no servidor (pelo scripts/deploy.sh). Idempotente: pacotes, linger, units e pastas. Não habilita contas:
-# isso é o ⏻ do quadro da conta ou `sudo systemctl enable pokeidle@N` (ver docs/arquitetura.md).
+# isso é o ⏻ Iniciar do quadro da conta (ou `sudo systemctl enable --now pokeidle@N`).
 set -eu
 app=$HOME/apps/pokeidle
 

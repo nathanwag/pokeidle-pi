@@ -18,6 +18,6 @@ ssh "$host" "rm -rf ~/apps/pokeidle/extensoes/deck ~/apps/pokeidle/extensoes/hun
 # As duas extensões saem desta pasta: deck (do repositório, com os scripts do Deck) e hunt (o /hunt, cópia local fora do git).
 scp -q -r extensao/deck extensao/hunt "$host":~/apps/pokeidle/extensoes/
 ssh "$host" "mv ~/apps/pokeidle/pokeidle.new ~/apps/pokeidle/pokeidle && sh ~/apps/pokeidle/deploy/install.sh && echo \"pokeidle no servidor: tela \$(systemctl is-active pokeidle-tela), painel \$(systemctl is-active pokeidle-painel)\""
-# O Chromium só lê a extensão ao abrir: as contas abertas pegam o cabeçalho novo no próximo ⟳ do navegador
-# (sudo systemctl restart pokeidle@N) ou à meia-noite, se tiverem fechado.
+# O Chromium só lê a extensão ao abrir (o ⟳ do cabeçalho só recarrega a página): as contas abertas pegam a extensão
+# nova reiniciando o navegador (sudo systemctl restart pokeidle@N) ou à meia-noite, se tiverem fechado.
 echo "Extensão nova: reinicie as contas abertas para pegar (sudo systemctl restart pokeidle@N)."

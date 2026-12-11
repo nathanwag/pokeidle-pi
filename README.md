@@ -11,7 +11,7 @@ Até 4 contas do [pokeidle.io](https://pokeidle.io) caçando 24 h num servidor d
 ## Requisitos
 
 - **Servidor:** Linux arm64 com systemd, apt e snap, acessível do PC por `ssh` e com sudo sem senha. Testado com Ubuntu 24.04 e 8 GB de RAM.
-- **PC:** [Go](https://go.dev/dl/) e um shell POSIX (no Windows, o Git Bash).
+- **PC:** [Go](https://go.dev/dl/), um shell POSIX (no Windows, o Git Bash) e `ssh`/`scp` entrando no servidor sem senha (por chave).
 - **/hunt for PokeIdle** ([Chrome Web Store](https://chromewebstore.google.com/detail/mhnplloljgchpfpcpbhmcokmnefodjnh)): não vem no repositório, porque não tem licença publicada. Instale no Chrome e copie a pasta da versão instalada (`...\User Data\Default\Extensions\<id>\<versão>`) para `extensao/hunt/`.
 
 ## Instalação
