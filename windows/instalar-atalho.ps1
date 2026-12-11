@@ -1,5 +1,5 @@
-﻿# Instala o atalho "PokeIdle Server" no Menu Iniciar (num PC novo: `ssh` até o servidor já funcionando, ver a skill
-# homelab). Se faltar o visualizador, baixa o TigerVNC Viewer e só aceita o arquivo com o hash conferido em 02/12/2026.
+﻿# Instala o atalho "PokeIdle Server" no Menu Iniciar (num PC novo: `ssh` até o servidor já funcionando e
+# POKEIDLE_HOST com o host dela, ver README). Se faltar o visualizador, baixa o TigerVNC Viewer e só aceita o arquivo com o hash conferido em 02/12/2026.
 $ErrorActionPreference = 'Stop'
 $destino = "$env:LOCALAPPDATA\Programs\PokeIdleServer"
 New-Item -ItemType Directory -Force $destino | Out-Null

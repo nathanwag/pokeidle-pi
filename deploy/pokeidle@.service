@@ -8,10 +8,10 @@ StartLimitIntervalSec=600
 StartLimitBurst=3
 
 [Service]
-User=usuario
+User=@USUARIO@
 Environment=DISPLAY=:1
-Environment=XDG_RUNTIME_DIR=/run/user/1000
-ExecStart=/home/usuario/apps/pokeidle/chromium-conta %i
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+ExecStart=@HOME@/apps/pokeidle/chromium-conta %i
 Restart=on-failure
 RestartSec=30
 TimeoutStopSec=20

@@ -3,9 +3,9 @@ Description=PokeIdle: tela virtual (TigerVNC) das contas
 After=network-online.target
 
 [Service]
-User=usuario
+User=@USUARIO@
 RuntimeDirectory=pokeidle
-# Sem porta TCP: o VNC só existe como socket Unix do usuario, alcançado pelo túnel SSH (ssh -L ...:/run/pokeidle/vnc.sock).
+# Sem porta TCP: o VNC só existe como socket Unix do usuário, alcançado pelo túnel SSH (ssh -L ...:/run/pokeidle/vnc.sock).
 ExecStart=/usr/bin/Xvnc :1 -geometry 1920x1080 -depth 24 -nolisten tcp -rfbport -1 -rfbunixpath /run/pokeidle/vnc.sock -rfbunixmode 0600 -SecurityTypes None -AlwaysShared -DisconnectClients=0
 Restart=on-failure
 RestartSec=10

@@ -14,8 +14,9 @@ if [ -n "$faltam" ]; then
 fi
 snap list chromium >/dev/null 2>&1 || sudo snap install chromium
 
-# Sem linger, /run/user/1000 some quando ninguém está logado por SSH, e o Chromium (snap) precisa dele.
-[ "$(loginctl show-user usuario -p Linger --value 2>/dev/null)" = yes ] || sudo loginctl enable-linger usuario
+usuario=$(id -un)
+# Sem linger, /run/user/<uid> some quando ninguém está logado por SSH, e o Chromium (snap) precisa dele.
+[ "$(loginctl show-user "$usuario" -p Linger --value 2>/dev/null)" = yes ] || sudo loginctl enable-linger "$usuario"
 
 # Janelas sem moldura, como os painéis do Deck: os quadros cabem certinho na tela, e sem botão de minimizar
 # (sem barra de tarefas, janela minimizada some).
@@ -42,7 +43,10 @@ done
 
 for u in pokeidle-tela.service pokeidle-janelas.service pokeidle@.service pokeidle-painel.service \
          pokeidle-deck.service pokeidle-ensure.service pokeidle-ensure.timer; do
-  sudo install -m 644 "$app/deploy/$u" "/etc/systemd/system/$u"
+  # As units vêm com @USUARIO@, @HOME@ e @UID@: valem para quem roda a instalação.
+  sed -e "s#@USUARIO@#$usuario#g" -e "s#@HOME@#$HOME#g" -e "s#@UID@#$(id -u)#g" "$app/deploy/$u" >"$app/deploy/$u.pronta"
+  sudo install -m 644 "$app/deploy/$u.pronta" "/etc/systemd/system/$u"
+  rm -f "$app/deploy/$u.pronta"
 done
 sudo systemctl daemon-reload
 sudo systemctl enable --now pokeidle-tela.service pokeidle-janelas.service pokeidle-painel.service \

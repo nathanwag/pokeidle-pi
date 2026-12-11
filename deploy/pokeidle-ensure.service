@@ -3,6 +3,6 @@ Description=PokeIdle: abre as contas habilitadas que estão fechadas (sem pausa 
 
 [Service]
 Type=oneshot
-User=usuario
-Environment=DATA_DIR=/home/usuario/data/pokeidle
-ExecStart=/home/usuario/apps/pokeidle/pokeidle ensure
+User=@USUARIO@
+Environment=DATA_DIR=@HOME@/data/pokeidle
+ExecStart=@HOME@/apps/pokeidle/pokeidle ensure

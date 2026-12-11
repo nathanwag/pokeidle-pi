@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Systemd controla as units pokeidle@N. Ligar e desligar usam sudo -n (o servidor tem sudo sem senha para usuario).
+// Systemd controla as units pokeidle@N. Ligar e desligar usam sudo -n (o usuário do servidor tem sudo sem senha).
 // O estado das contas sai de um `systemctl show` só para todas e vale por validadeEstado: o fundo do deck pergunta
 // as 4 contas a cada 3 s, e um systemctl por pergunta custava mais CPU que o próprio serve.
 type Systemd struct {

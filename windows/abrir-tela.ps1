@@ -3,11 +3,17 @@
 $ErrorActionPreference = 'Stop'
 $pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
 $porta = 5911
+$hostServidor = $env:POKEIDLE_HOST
+if (-not $hostServidor) {
+    Add-Type -AssemblyName PresentationFramework
+    [Windows.MessageBox]::Show('Defina a variável de ambiente POKEIDLE_HOST com o host SSH do servidor (ver README).', 'PokeIdle Server') | Out-Null
+    return
+}
 
 # -NoNewWindow: o ssh usa o console invisível deste script (o atalho roda com conhost --headless), sem abrir terminal.
 $tunel = Start-Process ssh -NoNewWindow -PassThru -ArgumentList @(
     '-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30',
-    '-L', "${porta}:/run/pokeidle/vnc.sock", 'servidor')
+    '-L', "${porta}:/run/pokeidle/vnc.sock", $hostServidor)
 try {
     $pronto = $false
     for ($i = 0; $i -lt 40 -and -not $tunel.HasExited; $i++) {
@@ -16,7 +22,7 @@ try {
     }
     if (-not $pronto) {
         Add-Type -AssemblyName PresentationFramework
-        [Windows.MessageBox]::Show("Não conectou no servidor. Confira se 'ssh servidor' funciona.", 'PokeIdle Server') | Out-Null
+        [Windows.MessageBox]::Show("Não conectou no servidor. Confira se 'ssh $hostServidor' funciona.", 'PokeIdle Server') | Out-Null
         return
     }
     # Maximizada e com RemoteResize: a tela do servidor passa a ter o tamanho exato desta janela (sem barras de rolagem, em

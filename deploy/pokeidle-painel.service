@@ -3,11 +3,11 @@ Description=PokeIdle: painel (vigia das contas, fundo do deck e botões dentro d
 After=pokeidle-tela.service
 
 [Service]
-User=usuario
-Environment=DATA_DIR=/home/usuario/data/pokeidle
+User=@USUARIO@
+Environment=DATA_DIR=@HOME@/data/pokeidle
 # Só em 127.0.0.1: o fundo do deck é uma janela da própria tela virtual; os botões do jogo chegam pela ponte do CDP.
 Environment=ADDR=127.0.0.1:3010
-ExecStart=/home/usuario/apps/pokeidle/pokeidle serve
+ExecStart=@HOME@/apps/pokeidle/pokeidle serve
 Restart=always
 RestartSec=10
 

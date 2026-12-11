@@ -14,7 +14,9 @@ As 4 contas do [pokeidle.io](https://pokeidle.io) caçando 24 h num servidor de 
 
 ## Primeira vez
 
-Precisa do servidor do homelab com `ssh` funcionando (skill `homelab`) e do [Go](https://go.dev/dl/) no PC.
+Precisa de um servidor Linux arm64 acessível do PC por `ssh`, com sudo sem senha para o usuário, e do [Go](https://go.dev/dl/) no PC. Defina no PC a variável `POKEIDLE_HOST` com o host SSH do servidor (`setx POKEIDLE_HOST meu-servidor` e abra um terminal novo): o deploy e o atalho usam ela.
+
+O **/hunt for PokeIdle** (Chrome Web Store, id `mhnplloljgchpfpcpbhmcokmnefodjnh`) não vem no repositório, porque não tem licença publicada. Instale no Chrome do PC e copie a pasta da versão instalada (`...\User Data\Default\Extensions\<id>\<versão>`) para `extensao/hunt/`; o `.gitignore` deixa ela fora do git e o deploy não roda sem ela.
 
 **No servidor** (pelo Git Bash no PC: instala TigerVNC, openbox, Chromium e as units; pode rodar de novo a qualquer hora):
 
@@ -94,7 +96,7 @@ Com a tela fechada, as contas somam uns R$ 0,08 por mês ligadas 24 h, a R$ 1,00
 
 ## Comandos
 
-No servidor (`ssh servidor`), com `alias pokeidle='DATA_DIR=~/data/pokeidle ~/apps/pokeidle/pokeidle'`:
+No servidor (`ssh $POKEIDLE_HOST`), com `alias pokeidle='DATA_DIR=~/data/pokeidle ~/apps/pokeidle/pokeidle'`:
 
 | Comando | O que faz |
 |---|---|
@@ -126,7 +128,7 @@ flowchart LR
   Contas -- "internet de casa" --> Jogo["pokeidle.io"]
 ```
 
-- **Tela:** o Xvnc não abre porta de rede; o VNC é um socket Unix do usuário `usuario`, alcançado só pelo túnel SSH. O openbox deixa o jogo e o fundo sem moldura, e o fundo maximizado e sempre atrás.
+- **Tela:** o Xvnc não abre porta de rede; o VNC é um socket Unix do usuário dos serviços, alcançado só pelo túnel SSH. O openbox deixa o jogo e o fundo sem moldura, e o fundo maximizado e sempre atrás.
 - **Contas:** `deploy/chromium-conta` abre `https://pokeidle.io/app` no perfil `~/data/pokeidle/perfil-N`, em português, com zoom de 80%, as flags que mantêm o jogo no ritmo com a janela tapada e a porta de depuração em 127.0.0.1.
 - **Extensão `deck`:** o cabeçalho (`deck-ui.js`) e, copiados do Deck, a recompra (`recompra.js`), a fila de PvP (`pvp.js`) e os limites de quadros e sprites (`limites.js`). O cabeçalho avisa ao jogo a altura sem ele, e o jogo se escala para caber sem barra de rolagem. Os botões falam com o painel por um binding do CDP, sem rede.
 - **Painel:** `pokeidle serve` junta a API do fundo do deck, a ponte com os cabeçalhos, o vigia de 1 minuto e o ritmo pelo visualizador (lido em `/proc/net/unix` a cada 3 s). O estado das units vem de um `systemctl show` só para as 4 contas e vale 2 s (ligar ou desligar descarta na hora).
@@ -136,7 +138,7 @@ O Chromium só lê a extensão ao abrir: depois de um deploy, reinicie as contas
 
 ## Cuidados
 
-- **Termos do jogo (seção 5):** automação é permitida; no máximo 4 contas por pessoa e 4 conectadas ao mesmo tempo por rede (o servidor e o PC estão na mesma). VPN, VPS e proxy são proibidos: o servidor sai pela internet de casa e não usa VPN nem proxy. Mantenha assim.
+- **Termos do jogo (seção 5):** automação é permitida; no máximo 4 contas por pessoa e 4 conectadas ao mesmo tempo por rede (o servidor e o PC estão na mesma). VPN, VPS e proxy são proibidos: o servidor sai pela internet de casa, sem VPN nem proxy no caminho. Mantenha assim.
 - O perfil `~/data/pokeidle/perfil-N` guarda o login da conta: não copie nem compartilhe.
 - **Recompra gasta ouro de verdade:** comece com lotes pequenos e acompanhe o ▸ Registro.
 
@@ -147,7 +149,7 @@ Go 1.27, sem CGO, compilado no PC para `linux/arm64`. A CLI (`internal/cli`) é 
 ## Créditos
 
 - [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti), de Artur Bruno (MIT): a recompra, a fila de PvP, os limites de quadros, a consulta do voto e o visual que este projeto copia (`extensao/deck/LICENSE-PokeIdleDeck`, commit de origem em `extensao/deck/ORIGEM`).
-- /hunt for PokeIdle 1.0.23 (Chrome Web Store), em `extensao/hunt`: extensão de terceiros sem licença publicada, guardada como cópia pessoal. Por isso este repositório é privado.
+- /hunt for PokeIdle 1.0.23 (Chrome Web Store): extensão de terceiros sem licença publicada; cada um instala a sua em `extensao/hunt`, fora do git.
 - [TigerVNC](https://tigervnc.org), [openbox](http://openbox.org), Chromium e a fonte [Inter](https://rsms.me/inter/).
 
 PokeIdle Server é um projeto pessoal, sem vínculo com o pokeidle.io.

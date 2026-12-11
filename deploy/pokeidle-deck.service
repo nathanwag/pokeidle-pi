@@ -5,12 +5,12 @@ After=pokeidle-tela.service pokeidle-janelas.service pokeidle-painel.service
 PartOf=pokeidle-tela.service
 
 [Service]
-User=usuario
+User=@USUARIO@
 Environment=DISPLAY=:1
-Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
 Environment=LANGUAGE=pt_BR LANG=pt_BR.UTF-8
 # Maximizado, sem moldura e na camada de baixo (regra do openbox no install.sh): as contas ficam por cima dos quadros.
-ExecStart=/snap/bin/chromium --user-data-dir=/home/usuario/data/pokeidle/perfil-deck --app=http://127.0.0.1:3010/deck.html \
+ExecStart=/snap/bin/chromium --user-data-dir=@HOME@/data/pokeidle/perfil-deck --app=http://127.0.0.1:3010/deck.html \
   --start-maximized --no-first-run --no-default-browser-check --password-store=basic \
   --hide-crash-restore-bubble --disable-features=Translate
 Restart=always
