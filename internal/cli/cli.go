@@ -73,12 +73,15 @@ type Deps struct {
 }
 
 const uso = `uso: pokeidle <comando>
+  status          estado de cada conta, ouro e o registro da recompra
   ensure          abre as contas habilitadas que estão fechadas (sem pausa nem espera)
   pause N         pausa a conta N e fecha o navegador dela
   resume N        tira a pausa e a espera da conta N e abre de novo
   login N         abre a conta N para entrar à mão pela tela remota
   watch [--once]  vigia as contas abertas (a cada minuto; --once: uma passada)
   ritmo           30 quadros/s com o visualizador conectado, 15 sem ele
+  serve           o painel: vigia, API do deck, ponte dos cabeçalhos e ritmo
+  eval N 'js'     roda JavaScript na página da conta N (diagnóstico)
 `
 
 const (

@@ -102,6 +102,7 @@ No servidor (`ssh servidor`), com `alias pokeidle='DATA_DIR=~/data/pokeidle ~/ap
 | `pokeidle pause N` / `resume N` | Desliga a conta N / tira da pausa ou da espera e abre |
 | `pokeidle login N` | Abre a conta N esperando você entrar pela tela |
 | `pokeidle ensure` | O que a meia-noite faz, na hora |
+| `pokeidle watch --once` | Uma passada do vigia, na hora (o painel já faz a cada minuto) |
 | `pokeidle ritmo` | 30 quadros/s com o visualizador conectado, 15 sem ele |
 | `pokeidle eval N 'js'` | Roda JavaScript na página da conta N (diagnóstico) |
 | `sudo systemctl disable --now pokeidle-ensure.timer` | Desliga o acionamento da meia-noite |
