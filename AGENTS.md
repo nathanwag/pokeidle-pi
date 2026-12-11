@@ -1,7 +1,8 @@
 # PokeIdle Server: instruções para agentes
 
-As 4 contas do pokeidle.io caçando 24 h no servidor de casa (o do homelab: skill `homelab`), com a cara e as funções do PokeIdle Deck (recompra, PvP, voto, ULTRA). O `README.md` é a documentação completa: uso, comandos no servidor, arquitetura e cuidados. Leia a seção que toca o que vai mudar.
+As 4 contas do pokeidle.io caçando 24 h no servidor de casa (o do homelab: skill `homelab`), com a cara e as funções do PokeIdle Deck (recompra, PvP, voto, ULTRA). O `README.md` é a documentação pública: requisitos, instalação, uso, comandos e cuidados. Leia a seção que toca o que vai mudar.
 
+- `docs/arquitetura.md`: estado em disco, units, ritmo e o consumo medido.
 - `DESIGN.md`: cores, medidas e componentes da tela (fundo do deck, cabeçalho, janelas) e as decisões visuais. Leia antes de mudar qualquer coisa visível.
 - `.agents/STATE.md`: o que está em andamento ou pendente (skill `checkpoint`).
 
