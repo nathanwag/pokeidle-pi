@@ -33,7 +33,7 @@ A cada minuto o vigia lê a página de cada conta aberta e:
 - **recompra e PvP** → manda a configuração quando a página carrega ou quando ela muda;
 - **janela fora do lugar** → devolve ao quadro dela.
 
-À **meia-noite**, abre as contas ligadas que fecharam; contas em espera ou desligadas ficam como estão. Quando o servidor liga, as contas ligadas sobem sozinhas.
+À **meia-noite**, abre as contas ligadas que fecharam; contas em espera ou desligadas ficam como estão. Quando o servidor liga, as contas ligadas sobem sozinhas; as desligadas e as em espera continuam fechadas (antes de abrir, a unit pergunta ao `pokeidle pode-abrir N`).
 
 ## Comandos
 

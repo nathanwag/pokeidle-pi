@@ -11,6 +11,9 @@ StartLimitBurst=3
 User=@USUARIO@
 Environment=DISPLAY=:1
 Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+Environment=DATA_DIR=@HOME@/data/pokeidle
+# No boot o systemd sobe toda unit habilitada: a conta desligada pelo ⏻ ou em espera fica fechada (sai sem falhar).
+ExecCondition=@HOME@/apps/pokeidle/pokeidle pode-abrir %i
 ExecStart=@HOME@/apps/pokeidle/chromium-conta %i
 Restart=on-failure
 RestartSec=30

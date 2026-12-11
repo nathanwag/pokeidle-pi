@@ -78,6 +78,7 @@ const uso = `uso: pokeidle <comando>
   pause N         pausa a conta N e fecha o navegador dela
   resume N        tira a pausa e a espera da conta N e abre de novo
   login N         abre a conta N para entrar à mão pela tela remota
+  pode-abrir N    sai com 0 se a conta N não está pausada nem em espera (a unit pergunta antes de abrir)
   watch [--once]  vigia as contas abertas (a cada minuto; --once: uma passada)
   ritmo           30 quadros/s com o visualizador conectado, 15 sem ele
   serve           o painel: vigia, API do deck, ponte dos cabeçalhos e ritmo
@@ -110,7 +111,7 @@ func Run(args []string, d Deps, out io.Writer) int {
 			vigiar(d, store, out)
 			time.Sleep(time.Minute)
 		}
-	case "pause", "resume", "login":
+	case "pause", "resume", "login", "pode-abrir":
 		n, ok := numeroConta(args, d, out)
 		if !ok {
 			return 2
@@ -120,6 +121,8 @@ func Run(args []string, d Deps, out io.Writer) int {
 			return pause(d, store, n, out)
 		case "resume":
 			return resume(d, store, n, out)
+		case "pode-abrir":
+			return podeAbrir(store, n, out)
 		default:
 			return login(d, store, n, out)
 		}
@@ -164,6 +167,25 @@ func ensure(d Deps, store conta.Store, out io.Writer) int {
 			return 1
 		}
 		fmt.Fprintf(out, "conta %d: aberta\n", n)
+	}
+	return 0
+}
+
+// podeAbrir é o ExecCondition da unit pokeidle@N: no boot o systemd sobe toda unit habilitada, e a conta desligada
+// pelo ⏻ ou em espera tem de ficar fechada.
+func podeAbrir(store conta.Store, n int, out io.Writer) int {
+	e, err := store.Load(n)
+	if err != nil {
+		fmt.Fprintf(out, "conta %d: estado ilegível: %v\n", n, err)
+		return 1
+	}
+	if e.Pausada {
+		fmt.Fprintf(out, "conta %d: pausada\n", n)
+		return 1
+	}
+	if e.Espera != nil {
+		fmt.Fprintf(out, "conta %d: em espera (%s)\n", n, e.Espera.Motivo)
+		return 1
 	}
 	return 0
 }
