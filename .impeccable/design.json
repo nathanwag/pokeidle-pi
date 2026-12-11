@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T00:00:00-03:00",
+  "title": "Design System: PokeIdle Server",
+  "extensions": {
+    "colorMeta": {
+      "roxo": {
+        "role": "primary",
+        "displayName": "Roxo do Deck"
+      },
+      "roxo-escuro": {
+        "role": "primary",
+        "displayName": "Roxo profundo"
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Verde caçando"
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Amarelo carregando"
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "Vermelho espera"
+      },
+      "voto": {
+        "role": "secondary",
+        "displayName": "Laranja do voto"
+      },
+      "fundo": {
+        "role": "neutral",
+        "displayName": "Fundo"
+      },
+      "barra": {
+        "role": "neutral",
+        "displayName": "Barra"
+      },
+      "borda": {
+        "role": "neutral",
+        "displayName": "Borda"
+      },
+      "texto": {
+        "role": "neutral",
+        "displayName": "Texto"
+      },
+      "mudo": {
+        "role": "neutral",
+        "displayName": "Mudo"
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu",
+        "value": "0 8px 24px rgba(0,0,0,.5)",
+        "purpose": "Menu do botão direito do ⚔."
+      },
+      {
+        "name": "janela",
+        "value": "0 12px 40px rgba(0,0,0,.6)",
+        "purpose": "Recompra, PvP e confirmações, sobre véu rgba(0,0,0,.55)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "interruptor",
+        "value": "0.15s",
+        "purpose": "Trilho e botão do interruptor."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ícone do cabeçalho",
+      "kind": "button",
+      "refersTo": "botao-icone",
+      "description": "Botões ⏻ ⟳ 🛒 ⚔ 🗳 ⚡ do cabeçalho; a cor diz o estado.",
+      "html": "<button class=\"ds-btn-ic ds-on\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"><path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/></svg></button>",
+      "css": ".ds-btn-ic{width:24px;height:22px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#8a8a9e;cursor:pointer;padding:0}.ds-btn-ic svg{width:15px;height:15px}.ds-btn-ic:hover{background:#2c2c3a;color:#e4e4ee}.ds-btn-ic.ds-on{color:#2ecc71}"
+    },
+    {
+      "name": "⏻ Iniciar",
+      "kind": "button",
+      "refersTo": "botao-iniciar",
+      "description": "Abre a conta desligada, no centro do quadro vazio.",
+      "html": "<button class=\"ds-iniciar\">Iniciar</button>",
+      "css": ".ds-iniciar{height:40px;padding:0 18px;border-radius:8px;background:#3a306e;color:#e4e4ee;border:1px solid #7c5cff;font:600 14px 'Segoe UI',Inter,sans-serif;cursor:pointer}.ds-iniciar:hover{background:#4a3d8c}"
+    },
+    {
+      "name": "Segmentos da faixa",
+      "kind": "nav",
+      "refersTo": "segmento-selecionado",
+      "description": "Grade/Colunas e Ampliar 1–4.",
+      "html": "<div class=\"ds-grupo\"><button class=\"ds-sel\">Grade</button><button>Colunas</button></div>",
+      "css": ".ds-grupo{display:inline-flex;border:1px solid #30303e;border-radius:6px;overflow:hidden;height:26px;font:13px 'Segoe UI',Inter,sans-serif}.ds-grupo button{background:transparent;color:#8a8a9e;border:0;padding:0 10px;font:inherit;cursor:pointer}.ds-grupo>*+*{border-left:1px solid #30303e}.ds-grupo button:hover{background:#2c2c3a;color:#e4e4ee}.ds-grupo button.ds-sel{background:#3a306e;color:#e4e4ee}"
+    },
+    {
+      "name": "Campo numérico",
+      "kind": "input",
+      "refersTo": "campo",
+      "description": "Limites da recompra.",
+      "html": "<input class=\"ds-num\" value=\"50\">",
+      "css": ".ds-num{background:#14141b;color:#e4e4ee;border:1px solid #30303e;border-radius:6px;height:28px;padding:0 8px;font-size:13px;outline:none;width:130px;text-align:right}.ds-num:focus{border-color:#7c5cff}"
+    },
+    {
+      "name": "Pill de estado",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "Estado ao lado do título da janela.",
+      "html": "<span class=\"ds-pill ds-ok\">ligada</span>",
+      "css": ".ds-pill{padding:2px 9px;border-radius:999px;font-size:11.5px;background:#24242f;color:#8a8a9e}.ds-pill.ds-ok{background:rgba(46,204,113,.15);color:#2ecc71}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Bloco dentro da janela de recompra.",
+      "html": "<div class=\"ds-card\">Pokébola</div>",
+      "css": ".ds-card{background:#191921;border:1px solid #30303e;border-radius:8px;padding:12px;color:#e4e4ee;font-size:13px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A sala de controle do Deck",
+    "rules": [
+      {
+        "name": "A Regra do Semáforo",
+        "section": "colors",
+        "body": "Verde, amarelo e vermelho só dizem estado da conta ou de um recurso dela; nunca decoram."
+      },
+      {
+        "name": "A Regra do Theme.cs",
+        "section": "colors",
+        "body": "As cores são as do Deck. Cor nova só se o Deck tiver ganhado a mesma."
+      },
+      {
+        "name": "A Regra do tnum",
+        "section": "typography",
+        "body": "Toda superfície liga font-feature-settings: \"tnum\" 1."
+      },
+      {
+        "name": "A Regra da Borda Antes da Sombra",
+        "section": "elevation",
+        "body": "Separação entre superfícies é borda de 1 px; sombra é só para o que abre por cima do jogo."
+      }
+    ]
+  }
+}
