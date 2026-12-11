@@ -1,6 +1,6 @@
 # PokeIdle Server
 
-Até 4 contas do [pokeidle.io](https://pokeidle.io) caçando 24 h num servidor de casa (aqui, o servidor de casa), com a cara e as funções do [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti): recompra, fila de PvP, voto e ULTRA. O PC pode ficar desligado; um atalho abre a tela das contas quando você quiser ver.
+Até 4 contas do [pokeidle.io](https://pokeidle.io) caçando 24 h num servidor de casa, com a cara e as funções do [PokeIdle Deck](https://github.com/artbruno35/PokeIdleMulti): recompra, fila de PvP, voto e ULTRA. O PC pode ficar desligado; um atalho abre a tela das contas quando você quiser ver.
 
 ![As 4 contas no deck, caçando no ULTRA](docs/deck.png)
 
@@ -10,7 +10,7 @@ Até 4 contas do [pokeidle.io](https://pokeidle.io) caçando 24 h num servidor d
 
 ## Requisitos
 
-- **Servidor:** Linux arm64 com systemd, apt e snap, acessível do PC por `ssh` e com sudo sem senha. Testado numa servidor (8 GB) com Ubuntu 24.04.
+- **Servidor:** Linux arm64 com systemd, apt e snap, acessível do PC por `ssh` e com sudo sem senha. Testado com Ubuntu 24.04 e 8 GB de RAM.
 - **PC:** [Go](https://go.dev/dl/) e um shell POSIX (no Windows, o Git Bash).
 - **/hunt for PokeIdle** ([Chrome Web Store](https://chromewebstore.google.com/detail/mhnplloljgchpfpcpbhmcokmnefodjnh)): não vem no repositório, porque não tem licença publicada. Instale no Chrome e copie a pasta da versão instalada (`...\User Data\Default\Extensions\<id>\<versão>`) para `extensao/hunt/`.
 

@@ -11,7 +11,7 @@ O que o README não cobre: como funciona por dentro, comandos e consumo.
 
 ## Consumo
 
-Medido em 02/12/2026 numa servidor com `scripts/measure.sh` (potência pelos sensores do PMIC; na tomada, uns 15–25% a mais):
+Medido em 02/12/2026 no servidor de casa com `scripts/measure.sh` (potência pelos sensores internos; na tomada, uns 15–25% a mais):
 
 | | Sem o jogo | 4 contas, tela fechada | 4 contas, tela aberta |
 |---|---|---|---|
